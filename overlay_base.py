@@ -132,7 +132,7 @@ class ScreenCapture:
     """Abstraction de capture d'écran : mss (rapide) ou PIL.ImageGrab (fallback)."""
 
     def __init__(self, use_mss: bool = True):
-        self._use_mss = use_mss and _has_mss()
+        self._use_mss = use_mss and ScreenCapture._has_mss()
         self._mss_instance = None
 
     @staticmethod
@@ -493,12 +493,19 @@ class OverlayApp:
         use_mss = self._config.get('use_mss', True)
         self._screen_capture = ScreenCapture(use_mss=use_mss)
 
+                # Hook : la sous-classe peut créer ses variables Tkinter ici (root existe déjà)
+        self._init_vars()
+
         # Construction UI
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(80, self._apply_capture_exclusion)
         self.root.after(150, self._auto_capture_tick)
         self._poll_after_id = self.root.after(40, self._drain_result_queue)
+
+    def _init_vars(self):
+        """Hook : les sous-classes créent ici leurs variables Tkinter (root existe déjà)."""
+        pass
 
     # ------------------------------------------------------------------ UI
 

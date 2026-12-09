@@ -84,17 +84,27 @@ class CasinoLauncher:
     def launch_script(self, script_name):
         """Lance un script Python dans un processus indépendant (non bloquant)."""
         script_path = os.path.join(BASE_DIR, script_name)
-        if os.path.exists(script_path):
-            try:
-                # Utilise l'exécutable Python actuel pour lancer le script
-                subprocess.Popen([sys.executable, script_path], cwd=BASE_DIR)
-            except Exception as e:
-                messagebox.showerror("Erreur", f"Impossible de lancer {script_name} :\n{e}")
-        else:
+        if not os.path.exists(script_path):
             messagebox.showerror(
                 "Fichier introuvable",
                 f"Le fichier '{script_name}' n'a pas été trouvé dans le dossier."
             )
+            return
+
+        # Trouver pythonw.exe pour que l'enfant ait un vrai event loop Tkinter
+        python_dir = os.path.dirname(sys.executable)
+        pythonw = os.path.join(python_dir, "pythonw.exe")
+        interpreter = pythonw if os.path.exists(pythonw) else sys.executable
+
+        try:
+            # CREATE_NO_WINDOW (0x08000000) : masque la console de l'enfant
+            subprocess.Popen(
+                [interpreter, script_path],
+                cwd=BASE_DIR,
+                creationflags=0x08000000,
+            )
+        except Exception as e:
+            messagebox.showerror("Erreur", f"Impossible de lancer {script_name} :\n{e}")
 
     def open_config(self):
         """Ouvre le fichier config.toml avec l'éditeur de texte par défaut de Windows."""
@@ -102,9 +112,9 @@ class CasinoLauncher:
 
         # Fallback sur config_2.toml s'il existe (pour coller aux fichiers actuels)
         if not os.path.exists(config_path) and os.path.exists(
-            os.path.join(BASE_DIR, "config_2.toml")
+            os.path.join(BASE_DIR, "config.toml")
         ):
-            config_path = os.path.join(BASE_DIR, "config_2.toml")
+            config_path = os.path.join(BASE_DIR, "config.toml")
 
         if os.path.exists(config_path):
             try:

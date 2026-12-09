@@ -17,7 +17,7 @@ import zlib
 
 import cv2
 import numpy as np
-from PIL import Image, ImageEnhance, ImageOps
+from PIL import Image, ImageEnhance, ImageGrab, ImageOps
 
 from overlay_base import (
     OverlayApp, load_config, load_zones_from_file, save_zones_to_file, append_log,
@@ -1064,6 +1064,7 @@ class PokerPopupApp(OverlayApp):
         cfg = load_config()
         self._log_file = os.path.join(BASE_DIR, cfg.get('poker', {}).get('log_file', 'detections.log'))
         self._zones_file = os.path.join(BASE_DIR, cfg.get('poker', {}).get('capture_zones_file', 'poker_capture_zones.json'))
+
         super().__init__(
             config=cfg,
             zone_specs=ZONE_SPECS,
@@ -1071,25 +1072,24 @@ class PokerPopupApp(OverlayApp):
             title="Poker Analyzer",
             window_size=(1100, 720),
         )
+
+    def _init_vars(self):
+        """Initialise tout ce qui dépend du root Tkinter (appelé par OverlayApp.__init__)."""
+        # Variables Tkinter
+        self.num_opponents = tk.IntVar(value=1)
+        self.auto_opponents = tk.BooleanVar(value=True)
+
+        # Détection et zones
         self.detector = CardScreenDetector()
         self.zones = load_zones_from_file(self._zones_file, list(ZONE_SPECS.keys()))
-        self._poll_after_id = None
-        self._result_queue: queue.SimpleQueue = queue.SimpleQueue()
 
+        # État de détection
         self._pending_state = None
         self._pending_count = 0
         self._last_applied_state = None
         self._empty_count = 0
         self._last_detected_cards: tuple[list[tuple[str, str]], list[tuple[str, str]], float] = ([], [], 0.0)
         self._last_detected_context: tuple[int | None, bool | None, int | None] = (None, None, None)
-
-        self.num_opponents = tk.IntVar(value=1)
-        self.auto_opponents = tk.BooleanVar(value=True)
-
-        self._build_ui()
-        self.root.after(80, self._apply_capture_exclusion)
-        self.root.after(150, self._auto_capture_tick)
-        self._poll_after_id = self.root.after(40, self._drain_result_queue)
 
     def _build_ui(self):
         bg = self.ACTION_COLORS[None]
