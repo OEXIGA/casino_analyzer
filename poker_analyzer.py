@@ -5,9 +5,7 @@ Architecture : chaque joueur a 2 cartes privees, jusqu'a 5 cartes communes au ta
 Les tirages sont independants sur le paquet complet de 52 cartes (hors cartes visibles).
 """
 
-import ctypes
 from functools import lru_cache
-import json
 import os
 import queue
 import random
@@ -17,22 +15,13 @@ import time
 import tkinter as tk
 import zlib
 
+import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageGrab, ImageOps, ImageTk
+from PIL import Image, ImageEnhance, ImageOps
 
-
-def _enable_dpi_awareness() -> None:
-    """Active le mode DPI natif Windows (pixels physiques 1:1)."""
-    try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except Exception:
-        try:
-            ctypes.windll.user32.SetProcessDPIAware()
-        except Exception:
-            pass
-
-
-_enable_dpi_awareness()
+from overlay_base import (
+    OverlayApp, load_config, load_zones_from_file, save_zones_to_file, append_log,
+)
 
 
 # ==============================================================================
@@ -367,8 +356,14 @@ def recommend_poker_action(
 # ==============================================================================
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ZONES_FILE = os.path.join(BASE_DIR, "poker_capture_zones.json")
-LOG_FILE = os.path.join(BASE_DIR, "detections.log")
+TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
+SUIT_TEMPLATES = {}
+# Chargement en niveaux de gris
+for suit, filename in [('♦', 'carreau.png'), ('♠', 'pique.png'), ('♥', 'coeur.png'), ('♣', 'trefle.png')]:
+    path = os.path.join(TEMPLATES_DIR, filename)
+    if os.path.exists(path):
+        SUIT_TEMPLATES[suit] = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+
 _SUIT_RE = re.compile(r'[\u2660\u2665\u2666\u2663\u2664\u2661\u2662\u2667\s.,:;|`\'"]+')
 
 ZONE_SPECS = {
@@ -420,37 +415,8 @@ def _resolve_zone_box(key: str, zones: dict, img_size: tuple[int, int]) -> tuple
     return (x0, y0, x1, y1)
 
 
-def load_zones() -> dict:
-    """Charge les zones sauvegardees depuis poker_capture_zones.json."""
-    default = {key: None for key in ZONE_SPECS}
-    if not os.path.exists(ZONES_FILE):
-        return default
-    try:
-        with open(ZONES_FILE, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-        return {
-            key: (
-                tuple(int(v) for v in data[key])
-                if isinstance(data.get(key), (list, tuple)) and len(data[key]) == 4
-                else None
-            )
-            for key in ZONE_SPECS
-        }
-    except (OSError, ValueError, TypeError):
-        return default
-
-
-def save_zones(zones: dict) -> None:
-    """Sauvegarde les zones dans poker_capture_zones.json."""
-    payload = {key: list(zones[key]) if zones.get(key) else None for key in ZONE_SPECS}
-    try:
-        with open(ZONES_FILE, 'w', encoding='utf-8') as f:
-            json.dump(payload, f, indent=2)
-    except OSError:
-        pass
-
-
 def log_detection(
+    log_file: str,
     player_cards: list[tuple[str, str]],
     board_cards: list[tuple[str, str]],
     num_opponents: int,
@@ -471,18 +437,7 @@ def log_detection(
         f"opp={num_opponents} | pot={pot_str} | call={call_str} | "
         f"conf={conf:.2f} | action={action} | wr={wr:.1f}%\n"
     )
-    try:
-        lines = []
-        if os.path.exists(LOG_FILE):
-            with open(LOG_FILE, 'r', encoding='utf-8') as f:
-                lines = f.readlines()
-        lines.append(line)
-        if len(lines) > 500:
-            lines = lines[-500:]
-        with open(LOG_FILE, 'w', encoding='utf-8') as f:
-            f.writelines(lines)
-    except OSError:
-        pass
+    append_log(log_file, line)
 
 
 _ACCENT_TRANS = str.maketrans("àâäéèêëîïôöùûüç", "aaaeeeeiioouuuc")
@@ -629,38 +584,6 @@ def deduplicate_corners(detections: list[dict], img_h: int) -> list[str]:
     return [d['rank'] for d in _deduplicate_card_detections(detections, img_h)]
 
 
-def _extract_pip_metrics(mask: np.ndarray) -> dict | None:
-    """Extrait les descripteurs geometriques d'un symbole d'enseigne."""
-    rs, cs = np.where(mask)
-    if len(rs) < 10:
-        return None
-    sub = mask[rs.min():rs.max() + 1, cs.min():cs.max() + 1]
-    sh, sw = sub.shape
-    if sh < 5 or sw < 5:
-        return None
-    widths = [int(np.sum(row)) for row in sub]
-    max_w = max(1, max(widths))
-
-    def _w_at(frac: float) -> float:
-        i0 = max(0, int(round(sh * (frac - 0.04))))
-        i1 = min(sh, max(i0 + 1, int(round(sh * (frac + 0.04))) + 1))
-        return float(np.mean(widths[i0:i1])) / max_w
-
-    top_end = max(1, int(round(sh * 0.28)))
-    top_w = float(np.mean(widths[:top_end])) / max_w
-    w27 = _w_at(0.27)
-    w46 = _w_at(0.46)
-    return {
-        'sh': sh,
-        'sw': sw,
-        'aspect': sw / sh,
-        'top_w': top_w,
-        'w27': w27,
-        'w46': w46,
-        'jump': w46 - w27,
-    }
-
-
 def _detect_card_suit(
     arr: np.ndarray,
     x0: float,
@@ -669,89 +592,49 @@ def _detect_card_suit(
     y1: float,
     ref_bh: float | None = None,
 ) -> str:
-    """Detecte l'enseigne (♠ ♥ ♦ ♣) via petit pip sous le rang et grand pip central."""
+    """Détecte l'enseigne via OpenCV Template Matching (TM_CCOEFF_NORMED)."""
+    if not SUIT_TEMPLATES:
+        return '?'  # Sécurité si les images manquent
     bh = max(8.0, float(ref_bh) if ref_bh is not None else (y1 - y0))
     H, W, _ = arr.shape
     cx = 0.5 * (x0 + x1)
 
-    # 1. Petit pip juste sous le rang
-    px0 = max(0, int(cx - 0.58 * bh))
-    px1 = min(W, int(cx + 0.58 * bh))
-    if (y1 - y0) > 1.75 * bh:
-        py0 = max(0, int(y0 + 1.02 * bh))
-    else:
-        py0 = max(0, int(max(y1 + 2, y0 + 0.98 * bh)))
-    py1 = min(H, int(y0 + 2.25 * bh))
+    # 1. Découper la zone sous le rang (le petit pip)
+    px0 = max(0, int(cx - 0.70 * bh))
+    px1 = min(W, int(cx + 0.70 * bh))
+    py0 = max(0, int(y0 + 0.90 * bh))
+    py1 = min(H, int(y0 + 2.50 * bh))
     if px1 <= px0 or py1 <= py0:
         return '?'
 
-    patch = arr[py0:py1, px0:px1]
-    if patch.size == 0:
-        return '?'
+    # Extraire le patch et le convertir en niveaux de gris
+    patch = arr[py0:py1, px0:px1].astype(np.uint8)
+    gray_patch = cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY)
 
-    rank_patch = arr[max(0, int(y0)):min(H, int(y1)), px0:px1]
-    patch_red = float(np.max(patch[:, :, 0] - np.maximum(patch[:, :, 1], patch[:, :, 2])))
-    rank_red = (
-        float(np.max(rank_patch[:, :, 0] - np.maximum(rank_patch[:, :, 1], rank_patch[:, :, 2])))
-        if rank_patch.size
-        else 0.0
-    )
+    best_suit = '?'
+    best_score = -1.0
 
-    gray = patch.mean(axis=2)
-    bg_level = float(np.percentile(gray, 85))
-    fg_level = float(np.percentile(gray, 15))
-    small_metrics = None
-    if bg_level - fg_level >= 8.0:
-        thr = fg_level + 0.45 * (bg_level - fg_level)
-        small_metrics = _extract_pip_metrics(gray < thr)
+    # 2. Chercher la meilleure correspondance
+    for suit, template in SUIT_TEMPLATES.items():
+        # Redimensionner le template proportionnellement à la taille de la carte (bh)
+        target_h = max(5, int(bh * 0.35))
+        scale = target_h / template.shape[0]
+        target_w = max(5, int(template.shape[1] * scale))
+        resized_template = cv2.resize(template, (target_w, target_h), interpolation=cv2.INTER_AREA)
 
-    # 2. Grand pip en bas a droite sur les cartes blanches actives
-    large_metrics = None
-    large_red = 0.0
-    lx0 = max(0, int(cx + 0.35 * bh))
-    lx1 = min(W, int(cx + 2.65 * bh))
-    ly0 = max(0, int(y0 + 1.75 * bh))
-    ly1 = min(H, int(y0 + 4.10 * bh))
-    if lx1 - lx0 >= 10 and ly1 - ly0 >= 10:
-        lp = arr[ly0:ly1, lx0:lx1]
-        is_card = (lp[:, :, 0] > 165) & (lp[:, :, 1] > 165) & (lp[:, :, 2] > 165)
-        r_in = np.where(np.sum(is_card, axis=1) >= max(4, int(lp.shape[1] * 0.25)))[0]
-        c_in = np.where(np.sum(is_card, axis=0) >= max(4, int(lp.shape[0] * 0.25)))[0]
-        if len(r_in) >= 10 and len(c_in) >= 10:
-            sub_lp = lp[r_in.min() + 1:r_in.max(), c_in.min() + 1:c_in.max()]
-            if sub_lp.size > 0:
-                large_red = float(np.max(sub_lp[:, :, 0] - np.maximum(sub_lp[:, :, 1], sub_lp[:, :, 2])))
-                slg = sub_lp.mean(axis=2)
-                lbg = float(np.percentile(slg, 85))
-                lfg = float(np.percentile(slg, 10))
-                if lbg >= 170.0 and lbg - lfg >= 40.0:
-                    cand = _extract_pip_metrics(slg < (lfg + 0.45 * (lbg - lfg)))
-                    if cand is not None and cand['sh'] >= 18 and cand['aspect'] <= 1.30:
-                        large_metrics = cand
+        # Si le patch est plus petit que le template, on ignore
+        if gray_patch.shape[0] < resized_template.shape[0] or gray_patch.shape[1] < resized_template.shape[1]:
+            continue
 
-    redness = max(patch_red, rank_red, large_red)
-    is_red = redness >= 35.0
-    is_dimmed = bg_level < 160.0
+        # Calculer le score de corrélation (1.0 = match parfait, insensible à l'éclairage)
+        result = cv2.matchTemplate(gray_patch, resized_template, cv2.TM_CCOEFF_NORMED)
+        _, max_val, _, _ = cv2.minMaxLoc(result)
+        if max_val > best_score:
+            best_score = max_val
+            best_suit = suit
 
-    if small_metrics is None and large_metrics is None:
-        return '♥' if is_red else '?'
-
-    if is_red or is_dimmed:
-        m = large_metrics if (not is_dimmed and large_metrics is not None) else small_metrics
-        if m is None:
-            return '♥' if is_red else '?'
-        is_heart = (m['top_w'] >= 0.60) or (m['w27'] >= 0.88 and m['jump'] <= 0.02)
-        return '♥' if is_heart else '♦'
-
-    # Carte active noire : vote geometrique sur 3 descripteurs (jump, w27, aspect)
-    def _club_votes(m: dict) -> int:
-        return int(m['jump'] >= 0.30) + int(m['w27'] <= 0.64) + int(m['aspect'] >= 0.90)
-
-    if small_metrics is not None and large_metrics is not None:
-        total_votes = _club_votes(small_metrics) + _club_votes(large_metrics)
-        return '♣' if total_votes >= 3 else '♠'
-    m = large_metrics if large_metrics is not None else small_metrics
-    return '♣' if _club_votes(m) >= 2 else '♠'
+    # Seuil de confiance : on ne valide que si ça ressemble vraiment à une enseigne
+    return best_suit if best_score >= 0.55 else '?'
 
 
 def _find_white_card_blocks(pil_img: Image.Image) -> list[tuple[int, int, int, int]]:
@@ -1155,249 +1038,10 @@ class CardScreenDetector:
 
 
 # ==============================================================================
-# 3. CALIBRATION DES ZONES SUR INSTANTANE FIGE
+# 3. POP-UP FLOTTANTE PRINCIPALE (Analyse Poker + Auto-Analyse)
 # ==============================================================================
 
-def exclude_from_capture(win) -> bool:
-    """Rend une fenetre invisible pour la capture d'ecran Windows (WDA_EXCLUDEFROMCAPTURE)."""
-    try:
-        win.update_idletasks()
-        wid = win.winfo_id()
-        if not wid:
-            return False
-        user32 = ctypes.windll.user32
-        hwnd = user32.GetParent(wid) or wid
-        return bool(user32.SetWindowDisplayAffinity(hwnd, 0x00000011))
-    except Exception:
-        return False
-
-
-class ZoneCalibrationWindow(tk.Toplevel):
-    """Fenetre de calibration ponctuelle sur un instantane unique sans boucle miroir."""
-
-    def __init__(self, parent_app):
-        super().__init__(parent_app.root)
-        self.app = parent_app
-        self.title("Calibration des zones - Poker")
-        self.configure(bg='#0d1117')
-        self.geometry("1100x720")
-        self.zones = dict(parent_app.zones)
-        self._was_running = parent_app._auto_running
-        parent_app._set_running(False)
-
-        self._draw_mode = None
-        self._drag_start = None
-        self._drag_rect_id = None
-        self._capture_ratio = 1.0
-        self._screen_size = (1, 1)
-        self._raw_screenshot = None
-        self._photo = None
-
-        self._build_ui()
-        self.protocol("WM_DELETE_WINDOW", self._on_close)
-        self.after(40, self._take_clean_snapshot)
-
-    def _build_ui(self):
-        toolbar = tk.Frame(self, bg='#16213e')
-        toolbar.pack(fill=tk.X, padx=5, pady=5)
-        self.status_label = tk.Label(
-            toolbar,
-            text="Instantane fige : tracez les zones puis Validez",
-            font=('Segoe UI', 9, 'bold'),
-            fg='#f5c518',
-            bg='#16213e',
-        )
-        self.status_label.pack(side=tk.LEFT, padx=8)
-
-        tk.Button(
-            toolbar,
-            text="\u2714 Valider & Fermer",
-            command=self._validate_and_close,
-            bg='#0f9b0f',
-            fg='white',
-            font=('Segoe UI', 9, 'bold'),
-        ).pack(side=tk.RIGHT, padx=3)
-        tk.Button(
-            toolbar,
-            text="\U0001f504 Actualiser",
-            command=self._take_clean_snapshot,
-            bg='#2a4a6a',
-            fg='white',
-            font=('Segoe UI', 9),
-        ).pack(side=tk.RIGHT, padx=2)
-        tk.Button(
-            toolbar,
-            text="Effacer zones",
-            command=self._clear_zones,
-            bg='#444',
-            fg='white',
-            font=('Segoe UI', 9),
-        ).pack(side=tk.RIGHT, padx=2)
-
-        zone_buttons = [
-            ('actions', 'Actions', '#0284c7'),
-            ('pot', 'Pot', '#16a34a'),
-            ('opponents', 'Adversaires', '#8e2040'),
-            ('board', 'Tableau', '#7a6200'),
-            ('player', 'Joueur', '#1b5e20'),
-        ]
-        for key, label, color in zone_buttons:
-            tk.Button(
-                toolbar,
-                text=label,
-                command=lambda k=key: self._begin_zone_draw(k),
-                bg=color,
-                fg='white',
-                font=('Segoe UI', 9, 'bold'),
-            ).pack(side=tk.RIGHT, padx=2)
-
-        self.canvas = tk.Canvas(
-            self,
-            bg='#0d1117',
-            cursor='crosshair',
-            highlightthickness=1,
-            highlightbackground='#333',
-        )
-        self.canvas.pack(fill=tk.BOTH, expand=True, padx=5, pady=(0, 5))
-        self.canvas.bind('<ButtonPress-1>', self._on_canvas_press)
-        self.canvas.bind('<B1-Motion>', self._on_canvas_drag)
-        self.canvas.bind('<ButtonRelease-1>', self._on_canvas_release)
-
-    def _begin_zone_draw(self, mode: str):
-        self._draw_mode = mode
-        self.status_label.config(text=f"Tracez le rectangle {ZONE_SPECS[mode][0]}...", fg='#f5c518')
-
-    def _clear_zones(self):
-        self.zones = {key: None for key in ZONE_SPECS}
-        self._sync_zones()
-        self.status_label.config(text="Zones reinitialisees (mode auto)", fg='#0f9b0f')
-
-    def _sync_zones(self):
-        self.app.zones = dict(self.zones)
-        save_zones(self.zones)
-        self.app.detector.reset_cache()
-        self._render_frozen_snapshot()
-
-    def _on_canvas_press(self, event):
-        if self._draw_mode:
-            self._drag_start = (event.x, event.y)
-
-    def _on_canvas_drag(self, event):
-        if not self._draw_mode or not self._drag_start:
-            return
-        if self._drag_rect_id:
-            self.canvas.delete(self._drag_rect_id)
-        self._drag_rect_id = self.canvas.create_rectangle(
-            self._drag_start[0],
-            self._drag_start[1],
-            event.x,
-            event.y,
-            outline=ZONE_SPECS[self._draw_mode][1],
-            width=2,
-            dash=(4, 2),
-        )
-
-    def _on_canvas_release(self, event):
-        if not self._draw_mode or not self._drag_start:
-            return
-        x0, y0 = self._drag_start
-        x1, y1 = event.x, event.y
-        self._drag_start = None
-        if self._drag_rect_id:
-            self.canvas.delete(self._drag_rect_id)
-            self._drag_rect_id = None
-        mode = self._draw_mode
-        self._draw_mode = None
-        if abs(x1 - x0) < 12 or abs(y1 - y0) < 12:
-            return
-        ratio = self._capture_ratio or 1.0
-        sw, sh = self._screen_size
-        self.zones[mode] = (
-            max(0, min(sw - 1, int(min(x0, x1) / ratio))),
-            max(0, min(sh - 1, int(min(y0, y1) / ratio))),
-            max(1, min(sw, int(max(x0, x1) / ratio))),
-            max(1, min(sh, int(max(y0, y1) / ratio))),
-        )
-        self._sync_zones()
-        self.status_label.config(text=f"Zone {ZONE_SPECS[mode][0]} enregistree", fg='#0f9b0f')
-
-    def _render_frozen_snapshot(self):
-        if self._raw_screenshot is None:
-            return
-        w, h = self._raw_screenshot.size
-        self._screen_size = (w, h)
-        ratio = min(1040 / w, 620 / h, 1.0)
-        self._capture_ratio = ratio
-        img = (
-            self._raw_screenshot.resize((int(w * ratio), int(h * ratio)), Image.LANCZOS)
-            if ratio < 1.0
-            else self._raw_screenshot
-        )
-        self._photo = ImageTk.PhotoImage(img)
-        self.canvas.delete("all")
-        self.canvas.create_image(0, 0, anchor=tk.NW, image=self._photo)
-
-        for key, (label, color, _fracs) in ZONE_SPECS.items():
-            box = self.zones.get(key)
-            rx0, ry0, rx1, ry1 = _resolve_zone_box(key, self.zones, (w, h))
-            coords = [rx0 * ratio, ry0 * ratio, rx1 * ratio, ry1 * ratio]
-            self.canvas.create_rectangle(*coords, outline=color, width=2, dash=() if box else (5, 4))
-            self.canvas.create_text(
-                coords[0] + 6,
-                coords[1] + 10,
-                text=label,
-                anchor=tk.W,
-                fill=color,
-                font=('Segoe UI', 9, 'bold'),
-            )
-
-    def _take_clean_snapshot(self):
-        if not self.winfo_exists():
-            return
-        root_visible = False
-        try:
-            root_visible = self.app.root.state() != 'withdrawn'
-            self.withdraw()
-            if root_visible:
-                self.app.root.withdraw()
-            self.app.root.update_idletasks()
-            time.sleep(0.12)
-            self._raw_screenshot = ImageGrab.grab()
-        except Exception as e:
-            self.status_label.config(text=f"Erreur capture : {e}", fg='#e94560')
-        finally:
-            if root_visible and self.app.root.winfo_exists():
-                self.app.root.deiconify()
-            if self.winfo_exists():
-                self.deiconify()
-                self.lift()
-                self.app._apply_capture_exclusion()
-        if self._raw_screenshot is not None and self.winfo_exists():
-            self._render_frozen_snapshot()
-            self.status_label.config(
-                text=f"Instantane propre ({self._screen_size[0]}x{self._screen_size[1]}) - Tracez puis Validez",
-                fg='#0f9b0f',
-            )
-
-    def _validate_and_close(self):
-        self._sync_zones()
-        self.app._reset_detection_state()
-        self._on_close()
-
-    def _on_close(self):
-        try:
-            self.app._on_calibration_closed(resume=self._was_running)
-        except Exception:
-            pass
-        if self.winfo_exists():
-            self.destroy()
-
-
-# ==============================================================================
-# 4. POP-UP FLOTTANTE PRINCIPALE (Analyse Poker + Auto-Analyse)
-# ==============================================================================
-
-class PokerPopupApp:
+class PokerPopupApp(OverlayApp):
     ACTION_COLORS = {
         'RAISE FORT': '#15803d',
         'RAISE': '#b45309',
@@ -1417,20 +1061,18 @@ class PokerPopupApp:
     SCAN_INTERVAL_MS = 250
 
     def __init__(self):
-        self.root = tk.Tk()
-        self.root.overrideredirect(True)
-        self.root.attributes('-topmost', True)
-        self.root.attributes('-alpha', 0.95)
-        self.root.geometry("+40+40")
-        self._drag_offset = (0, 0)
-
+        cfg = load_config()
+        self._log_file = os.path.join(BASE_DIR, cfg.get('poker', {}).get('log_file', 'detections.log'))
+        self._zones_file = os.path.join(BASE_DIR, cfg.get('poker', {}).get('capture_zones_file', 'poker_capture_zones.json'))
+        super().__init__(
+            config=cfg,
+            zone_specs=ZONE_SPECS,
+            action_colors=self.ACTION_COLORS,
+            title="Poker Analyzer",
+            window_size=(1100, 720),
+        )
         self.detector = CardScreenDetector()
-        self.zones = load_zones()
-        self.calibration_window: ZoneCalibrationWindow | None = None
-        self._capture_excluded = False
-        self._auto_running = True
-        self._auto_scan_busy = False
-        self._auto_after_id = None
+        self.zones = load_zones_from_file(self._zones_file, list(ZONE_SPECS.keys()))
         self._poll_after_id = None
         self._result_queue: queue.SimpleQueue = queue.SimpleQueue()
 
@@ -1445,7 +1087,6 @@ class PokerPopupApp:
         self.auto_opponents = tk.BooleanVar(value=True)
 
         self._build_ui()
-        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(80, self._apply_capture_exclusion)
         self.root.after(150, self._auto_capture_tick)
         self._poll_after_id = self.root.after(40, self._drain_result_queue)
@@ -1602,31 +1243,6 @@ class PokerPopupApp:
             widget.bind('<ButtonPress-1>', self._start_drag)
             widget.bind('<B1-Motion>', self._on_drag)
 
-    def _start_drag(self, event):
-        self._drag_offset = (event.x_root - self.root.winfo_x(), event.y_root - self.root.winfo_y())
-
-    def _on_drag(self, event):
-        self.root.geometry(f"+{event.x_root - self._drag_offset[0]}+{event.y_root - self._drag_offset[1]}")
-
-    def _apply_capture_exclusion(self):
-        self._capture_excluded = exclude_from_capture(self.root)
-
-    def _mask_own_windows(self, full_img: Image.Image) -> Image.Image:
-        if self._capture_excluded:
-            return full_img
-        draw = ImageDraw.Draw(full_img)
-        sw, sh = full_img.size
-        for win in (self.root, self.calibration_window):
-            try:
-                if win is not None and win.winfo_exists() and win.winfo_viewable():
-                    x0, y0 = max(0, win.winfo_rootx()), max(0, win.winfo_rooty())
-                    x1, y1 = min(sw, x0 + win.winfo_width()), min(sh, y0 + win.winfo_height())
-                    if x1 > x0 and y1 > y0:
-                        draw.rectangle([x0, y0, x1, y1], fill=(0, 0, 0))
-            except tk.TclError:
-                pass
-        return full_img
-
     def _set_action_display(
         self,
         action_text: str,
@@ -1705,31 +1321,6 @@ class PokerPopupApp:
         else:
             self._last_applied_state = None
             self._set_action_display("--", 0.0, "--", None)
-
-    def _set_running(self, running: bool):
-        self._auto_running = running
-        if not running and self._auto_after_id:
-            try:
-                self.root.after_cancel(self._auto_after_id)
-            except tk.TclError:
-                pass
-            self._auto_after_id = None
-        if self.root.winfo_exists():
-            self.pause_btn.config(text='\u23f8' if running else '\u25b6')
-            if running:
-                self._auto_capture_tick()
-
-    def _on_calibration_closed(self, resume: bool):
-        self.calibration_window = None
-        if resume and self.root.winfo_exists():
-            self._set_running(True)
-
-    def _open_calibration(self):
-        if self.calibration_window and self.calibration_window.winfo_exists():
-            self.calibration_window.deiconify()
-            self.calibration_window.lift()
-        else:
-            self.calibration_window = ZoneCalibrationWindow(self)
 
     def _auto_capture_tick(self):
         if not self._auto_running or not self.root.winfo_exists():
@@ -1880,7 +1471,7 @@ class PokerPopupApp:
                     sizing_override = f"Relancer 1/2 Pot (à suivre : {to_call})"
                 elif action == 'RAISE FORT':
                     sizing_override = f"Relancer Pot / Max (à suivre : {to_call})"
-            log_detection(norm_player, norm_board, num_opp, conf, action, wr, pot=pot, to_call=to_call, can_check=can_check)
+            log_detection(self._log_file, norm_player, norm_board, num_opp, conf, action, wr, pot=pot, to_call=to_call, can_check=can_check)
 
         self._result_queue.put(('analysis', (expected_state, action_text, wr, hand_desc, color_key, sizing_override)))
 
@@ -1892,14 +1483,7 @@ class PokerPopupApp:
             except tk.TclError:
                 pass
             self._poll_after_id = None
-        if self.calibration_window and self.calibration_window.winfo_exists():
-            self.calibration_window.destroy()
-            self.calibration_window = None
-        if self.root.winfo_exists():
-            self.root.destroy()
-
-    def run(self):
-        self.root.mainloop()
+        super()._on_close()
 
 
 if __name__ == '__main__':

@@ -1,0 +1,62 @@
+# ==============================================================================
+# Configuration globale du Casino Analyzer
+# ==============================================================================
+
+[general]
+# Intervalle de scan entre deux captures d'écran (ms) — 1000 / SCAN_INTERVAL_MS = FPS
+scan_interval_ms = 250
+# Seuil minimal de confiance OCR pour retenir une détection
+ocr_confidence_threshold = 0.45
+
+[blackjack]
+log_file = "detections.log"
+capture_zones_file = "blackjack_capture_zones.json"
+alpha = 0.93
+window_position = "+40+40"
+hit_soft_17 = false
+das = true
+
+[poker]
+log_file = "detections.log"
+capture_zones_file = "poker_capture_zones.json"
+alpha = 0.95
+window_position = "+40+40"
+num_opponents = 1
+n_sims = 2500
+
+[capture]
+# Utiliser mss (plus rapide) plutôt que PIL.ImageGrab.grab()
+use_mss = true
+
+[colors]
+stand = "#15803d"
+hit = "#1d4ed8"
+double = "#b45309"
+split = "#7e22ce"
+bust = "#b91c1c"
+raise_fort = "#15803d"
+raise = "#b45309"
+call = "#1d4ed8"
+check = "#0f766e"
+fold = "#991b1b"
+default = "#1e293b"
+
+[zones.blackjack]
+# Spécifications par défaut des zones Blackjack (fractions 0..1)
+dealer_label = "Croupier"
+dealer_color = "#f5c518"
+player_label = "Joueur"
+player_color = "#0f9b0f"
+
+[zones.poker]
+# Spécifications par défaut des zones Poker (fractions 0..1)
+player_label = "Joueur (2 cartes)"
+player_color = "#0f9b0f"
+board_label = "Tableau (5 cartes)"
+board_color = "#f5c518"
+opponents_label = "Table Adversaires"
+opponents_color = "#e94560"
+pot_label = "Pot"
+pot_color = "#22c55e"
+actions_label = "Boutons Action"
+actions_color = "#38bdf8"

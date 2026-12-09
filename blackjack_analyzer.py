@@ -2,32 +2,18 @@
 Blackjack Analyzer - Pop-up flottante avec auto-analyse continue de l'ecran.
 """
 
-import ctypes
 from functools import lru_cache
-import json
 import os
 import random
 import re
-import threading
 import time
-import tkinter as tk
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageGrab, ImageTk
+from PIL import Image
 
-
-def _enable_dpi_awareness() -> None:
-    """Active le mode DPI natif Windows (pixels physiques 1:1)."""
-    try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except Exception:
-        try:
-            ctypes.windll.user32.SetProcessDPIAware()
-        except Exception:
-            pass
-
-
-_enable_dpi_awareness()
+from overlay_base import (
+    OverlayApp, load_config, load_zones_from_file, save_zones_to_file, append_log,
+)
 
 
 # ==============================================================================
@@ -253,8 +239,6 @@ def recommend_action(
 # ==============================================================================
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ZONES_FILE = os.path.join(BASE_DIR, "capture_zones.json")
-LOG_FILE = os.path.join(BASE_DIR, "detections.log")
 _NON_ALNUM_RE = re.compile(r'[^A-Za-z0-9]+')
 ZONE_SPECS = {
     'dealer': ('Croupier', '#f5c518', (0.15, 0.10, 0.85, 0.48)),
@@ -262,52 +246,14 @@ ZONE_SPECS = {
 }
 
 
-def load_zones() -> dict:
-    """Charge les zones croupier/joueur sauvegardees depuis capture_zones.json."""
-    default = {'dealer': None, 'player': None}
-    if not os.path.exists(ZONES_FILE):
-        return default
-    try:
-        with open(ZONES_FILE, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-        return {
-            key: (tuple(int(v) for v in data[key])
-                  if isinstance(data.get(key), (list, tuple)) and len(data[key]) == 4 else None)
-            for key in ('dealer', 'player')
-        }
-    except (OSError, ValueError, TypeError):
-        return default
-
-
-def save_zones(zones: dict) -> None:
-    """Sauvegarde les zones croupier/joueur dans capture_zones.json."""
-    payload = {key: list(zones[key]) if zones.get(key) else None for key in ('dealer', 'player')}
-    try:
-        with open(ZONES_FILE, 'w', encoding='utf-8') as f:
-            json.dump(payload, f, indent=2)
-    except OSError:
-        pass
-
-
-def log_detection(dealer: list[str], player: list[str], conf: float, action: str, evs: dict[str, float]) -> None:
+def log_detection(log_file: str, dealer: list[str], player: list[str], conf: float, action: str, evs: dict[str, float]) -> None:
     """Journalise chaque main detectee et la decision dans detections.log (max 500 lignes)."""
     ev_str = " ".join(f"{k}={v:+.3f}" for k, v in evs.items())
     line = (
         f"{time.strftime('%Y-%m-%d %H:%M:%S')} | D={','.join(dealer)} | "
         f"P={','.join(player)} | conf={conf:.2f} | action={action.upper()} | {ev_str}\n"
     )
-    try:
-        lines = []
-        if os.path.exists(LOG_FILE):
-            with open(LOG_FILE, 'r', encoding='utf-8') as f:
-                lines = f.readlines()
-        lines.append(line)
-        if len(lines) > 500:
-            lines = lines[-500:]
-        with open(LOG_FILE, 'w', encoding='utf-8') as f:
-            f.writelines(lines)
-    except OSError:
-        pass
+    append_log(log_file, line)
 
 
 def parse_rank(text: str) -> str | None:
@@ -528,196 +474,10 @@ class CardScreenDetector:
 
 
 # ==============================================================================
-# 3. CALIBRATION DES ZONES SUR INSTANTANE FIGE
+# 3. POP-UP FLOTTANTE PRINCIPALE (Action uniquement + Auto-Analyse)
 # ==============================================================================
 
-def exclude_from_capture(win) -> bool:
-    """Rend une fenetre invisible pour la capture d'ecran Windows (WDA_EXCLUDEFROMCAPTURE)."""
-    try:
-        win.update_idletasks()
-        wid = win.winfo_id()
-        if not wid:
-            return False
-        user32 = ctypes.windll.user32
-        hwnd = user32.GetParent(wid) or wid
-        return bool(user32.SetWindowDisplayAffinity(hwnd, 0x00000011))
-    except Exception:
-        return False
-
-
-class ZoneCalibrationWindow(tk.Toplevel):
-    """Fenetre de calibration ponctuelle sur un instantane unique sans boucle miroir."""
-
-    def __init__(self, parent_app):
-        super().__init__(parent_app.root)
-        self.app = parent_app
-        self.title("Calibration des zones - Blackjack")
-        self.configure(bg='#0d1117')
-        self.geometry("1040x700")
-        self.zones = dict(parent_app.zones)
-        self._was_running = parent_app._auto_running
-        parent_app._set_running(False)
-
-        self._draw_mode = None
-        self._drag_start = None
-        self._drag_rect_id = None
-        self._capture_ratio = 1.0
-        self._screen_size = (1, 1)
-        self._raw_screenshot = None
-        self._photo = None
-
-        self._build_ui()
-        self.protocol("WM_DELETE_WINDOW", self._on_close)
-        self.after(40, self._take_clean_snapshot)
-
-    def _build_ui(self):
-        toolbar = tk.Frame(self, bg='#16213e')
-        toolbar.pack(fill=tk.X, padx=5, pady=5)
-        self.status_label = tk.Label(toolbar, text="Instantane fige : tracez les zones puis Validez",
-                                      font=('Segoe UI', 9, 'bold'), fg='#f5c518', bg='#16213e')
-        self.status_label.pack(side=tk.LEFT, padx=8)
-
-        tk.Button(toolbar, text="\u2714 Valider & Fermer", command=self._validate_and_close,
-                  bg='#0f9b0f', fg='white', font=('Segoe UI', 9, 'bold')).pack(side=tk.RIGHT, padx=3)
-        tk.Button(toolbar, text="\U0001f504 Actualiser", command=self._take_clean_snapshot,
-                  bg='#2a4a6a', fg='white', font=('Segoe UI', 9)).pack(side=tk.RIGHT, padx=2)
-        tk.Button(toolbar, text="Effacer zones", command=self._clear_zones,
-                  bg='#444', fg='white', font=('Segoe UI', 9)).pack(side=tk.RIGHT, padx=2)
-        tk.Button(toolbar, text="Zone Joueur", command=lambda: self._begin_zone_draw('player'),
-                  bg='#1b5e20', fg='white', font=('Segoe UI', 9, 'bold')).pack(side=tk.RIGHT, padx=2)
-        tk.Button(toolbar, text="Zone Croupier", command=lambda: self._begin_zone_draw('dealer'),
-                  bg='#7a6200', fg='white', font=('Segoe UI', 9, 'bold')).pack(side=tk.RIGHT, padx=2)
-
-        self.canvas = tk.Canvas(self, bg='#0d1117', cursor='crosshair',
-                                highlightthickness=1, highlightbackground='#333')
-        self.canvas.pack(fill=tk.BOTH, expand=True, padx=5, pady=(0, 5))
-        self.canvas.bind('<ButtonPress-1>', self._on_canvas_press)
-        self.canvas.bind('<B1-Motion>', self._on_canvas_drag)
-        self.canvas.bind('<ButtonRelease-1>', self._on_canvas_release)
-
-    def _begin_zone_draw(self, mode: str):
-        self._draw_mode = mode
-        self.status_label.config(text=f"Tracez le rectangle {ZONE_SPECS[mode][0]}...", fg='#f5c518')
-
-    def _clear_zones(self):
-        self.zones = {'dealer': None, 'player': None}
-        self._sync_zones()
-        self.status_label.config(text="Zones reinitialisees (mode auto)", fg='#0f9b0f')
-
-    def _sync_zones(self):
-        self.app.zones = dict(self.zones)
-        save_zones(self.zones)
-        self.app.detector.reset_cache()
-        self._render_frozen_snapshot()
-
-    def _on_canvas_press(self, event):
-        if self._draw_mode:
-            self._drag_start = (event.x, event.y)
-
-    def _on_canvas_drag(self, event):
-        if not self._draw_mode or not self._drag_start:
-            return
-        if self._drag_rect_id:
-            self.canvas.delete(self._drag_rect_id)
-        self._drag_rect_id = self.canvas.create_rectangle(
-            self._drag_start[0], self._drag_start[1], event.x, event.y,
-            outline=ZONE_SPECS[self._draw_mode][1], width=2, dash=(4, 2),
-        )
-
-    def _on_canvas_release(self, event):
-        if not self._draw_mode or not self._drag_start:
-            return
-        x0, y0 = self._drag_start
-        x1, y1 = event.x, event.y
-        self._drag_start = None
-        if self._drag_rect_id:
-            self.canvas.delete(self._drag_rect_id)
-            self._drag_rect_id = None
-        mode = self._draw_mode
-        self._draw_mode = None
-        if abs(x1 - x0) < 12 or abs(y1 - y0) < 12:
-            return
-        ratio = self._capture_ratio or 1.0
-        sw, sh = self._screen_size
-        self.zones[mode] = (
-            max(0, min(sw - 1, int(min(x0, x1) / ratio))),
-            max(0, min(sh - 1, int(min(y0, y1) / ratio))),
-            max(1, min(sw, int(max(x0, x1) / ratio))),
-            max(1, min(sh, int(max(y0, y1) / ratio))),
-        )
-        self._sync_zones()
-        self.status_label.config(text=f"Zone {ZONE_SPECS[mode][0]} enregistree", fg='#0f9b0f')
-
-    def _render_frozen_snapshot(self):
-        if self._raw_screenshot is None:
-            return
-        w, h = self._raw_screenshot.size
-        self._screen_size = (w, h)
-        ratio = min(980 / w, 580 / h, 1.0)
-        self._capture_ratio = ratio
-        img = (self._raw_screenshot.resize((int(w * ratio), int(h * ratio)), Image.LANCZOS)
-               if ratio < 1.0 else self._raw_screenshot)
-        self._photo = ImageTk.PhotoImage(img)
-        self.canvas.delete("all")
-        self.canvas.create_image(0, 0, anchor=tk.NW, image=self._photo)
-
-        for key, (label, color, fracs) in ZONE_SPECS.items():
-            box = self.zones.get(key)
-            coords = [v * ratio for v in box] if box else [
-                w * fracs[0] * ratio, h * fracs[1] * ratio,
-                w * fracs[2] * ratio, h * fracs[3] * ratio,
-            ]
-            self.canvas.create_rectangle(*coords, outline=color, width=2, dash=() if box else (5, 4))
-            self.canvas.create_text(coords[0] + 6, coords[1] + 10, text=label, anchor=tk.W,
-                                    fill=color, font=('Segoe UI', 9, 'bold'))
-
-    def _take_clean_snapshot(self):
-        if not self.winfo_exists():
-            return
-        root_visible = False
-        try:
-            root_visible = (self.app.root.state() != 'withdrawn')
-            self.withdraw()
-            if root_visible:
-                self.app.root.withdraw()
-            self.app.root.update_idletasks()
-            time.sleep(0.12)
-            self._raw_screenshot = ImageGrab.grab()
-        except Exception as e:
-            self.status_label.config(text=f"Erreur capture : {e}", fg='#e94560')
-        finally:
-            if root_visible and self.app.root.winfo_exists():
-                self.app.root.deiconify()
-            if self.winfo_exists():
-                self.deiconify()
-                self.lift()
-                self.app._apply_capture_exclusion()
-        if self._raw_screenshot is not None and self.winfo_exists():
-            self._render_frozen_snapshot()
-            self.status_label.config(
-                text=f"Instantane propre ({self._screen_size[0]}x{self._screen_size[1]}) - Tracez puis Validez",
-                fg='#0f9b0f',
-            )
-
-    def _validate_and_close(self):
-        self._sync_zones()
-        self.app._reset_detection_state()
-        self._on_close()
-
-    def _on_close(self):
-        try:
-            self.app._on_calibration_closed(resume=self._was_running)
-        except Exception:
-            pass
-        if self.winfo_exists():
-            self.destroy()
-
-
-# ==============================================================================
-# 4. POP-UP FLOTTANTE PRINCIPALE (Action uniquement + Auto-Analyse)
-# ==============================================================================
-
-class BlackjackPopupApp:
+class BlackjackPopupApp(OverlayApp):
     ACTION_COLORS = {
         'stand': '#15803d',
         'hit': '#1d4ed8',
@@ -726,156 +486,33 @@ class BlackjackPopupApp:
         'bust': '#b91c1c',
         None: '#1e293b',
     }
-    SCAN_INTERVAL_MS = 250
 
     def __init__(self):
-        self.root = tk.Tk()
-        self.root.overrideredirect(True)
-        self.root.attributes('-topmost', True)
-        self.root.attributes('-alpha', 0.93)
-        self.root.geometry("+40+40")
-        self._drag_offset = (0, 0)
-
+        cfg = load_config()
+        self._log_file = os.path.join(BASE_DIR, cfg.get('blackjack', {}).get('log_file', 'detections.log'))
+        self._zones_file = os.path.join(BASE_DIR, cfg.get('blackjack', {}).get('capture_zones_file', 'blackjack_capture_zones.json'))
+        super().__init__(
+            config=cfg,
+            zone_specs=ZONE_SPECS,
+            action_colors=self.ACTION_COLORS,
+            title="Blackjack Analyzer",
+            window_size=(1040, 700),
+        )
         self.detector = CardScreenDetector()
-        self.zones = load_zones()
-        self.calibration_window: ZoneCalibrationWindow | None = None
-        self._capture_excluded = False
-        self._auto_running = True
-        self._auto_scan_busy = False
-        self._auto_after_id = None
+        self.zones = load_zones_from_file(self._zones_file, list(ZONE_SPECS.keys()))
         self._pending_state = None
         self._pending_count = 0
         self._last_applied_state = None
         self._incomplete_count = 0
 
-        self._build_ui()
-        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
-        self.root.after(80, self._apply_capture_exclusion)
-        self.root.after(150, self._auto_capture_tick)
-
-    def _build_ui(self):
-        bg = self.ACTION_COLORS[None]
-        self.root.configure(bg=bg)
-        self.box = tk.Frame(self.root, bg=bg, bd=2, relief=tk.RIDGE,
-                            highlightthickness=2, highlightbackground='#f5c518')
-        self.box.pack(fill=tk.BOTH, expand=True)
-
-        self.top_bar = tk.Frame(self.box, bg=bg)
-        self.top_bar.pack(fill=tk.X, padx=4, pady=(2, 0))
-        btn_cfg = dict(font=('Segoe UI', 8, 'bold'), bg=bg, fg='#e2e8f0',
-                       bd=0, highlightthickness=0, activebackground=bg,
-                       activeforeground='white', cursor='hand2')
-        self.close_btn = tk.Button(self.top_bar, text='\u2715', command=self._on_close, **btn_cfg)
-        self.close_btn.pack(side=tk.RIGHT, padx=(2, 0))
-        self.cal_btn = tk.Button(self.top_bar, text='\U0001f3af', command=self._open_calibration, **btn_cfg)
-        self.cal_btn.pack(side=tk.RIGHT, padx=2)
-        self.pause_btn = tk.Button(self.top_bar, text='\u23f8',
-                                   command=lambda: self._set_running(not self._auto_running), **btn_cfg)
-        self.pause_btn.pack(side=tk.RIGHT, padx=2)
-
-        self.action_label = tk.Label(self.box, text="--", font=('Segoe UI', 24, 'bold'),
-                                     fg='white', bg=bg, padx=24, pady=10)
-        self.action_label.pack()
-
-        for widget in (self.box, self.top_bar, self.action_label):
-            widget.bind('<ButtonPress-1>', self._start_drag)
-            widget.bind('<B1-Motion>', self._on_drag)
-
-    def _start_drag(self, event):
-        self._drag_offset = (event.x_root - self.root.winfo_x(), event.y_root - self.root.winfo_y())
-
-    def _on_drag(self, event):
-        self.root.geometry(f"+{event.x_root - self._drag_offset[0]}+{event.y_root - self._drag_offset[1]}")
-
-    def _apply_capture_exclusion(self):
-        self._capture_excluded = exclude_from_capture(self.root)
-
-    def _mask_own_windows(self, full_img: Image.Image) -> Image.Image:
-        if self._capture_excluded:
-            return full_img
-        draw = ImageDraw.Draw(full_img)
-        sw, sh = full_img.size
-        for win in (self.root, self.calibration_window):
-            try:
-                if win is not None and win.winfo_exists() and win.winfo_viewable():
-                    x0, y0 = max(0, win.winfo_rootx()), max(0, win.winfo_rooty())
-                    x1, y1 = min(sw, x0 + win.winfo_width()), min(sh, y0 + win.winfo_height())
-                    if x1 > x0 and y1 > y0:
-                        draw.rectangle([x0, y0, x1, y1], fill=(0, 0, 0))
-            except tk.TclError:
-                pass
-        return full_img
-
-    def _set_action_display(self, text: str, action_key: str | None = None):
-        if not self.root.winfo_exists():
-            return
-        bg = self.ACTION_COLORS.get(action_key, self.ACTION_COLORS[None])
-        self.root.configure(bg=bg)
-        self.box.config(bg=bg)
-        self.top_bar.config(bg=bg)
-        self.action_label.config(text=text, bg=bg)
-        for btn in (self.pause_btn, self.cal_btn, self.close_btn):
-            btn.config(bg=bg, activebackground=bg)
+    def _save_zones(self, zones: dict) -> None:
+        save_zones_to_file(self._zones_file, zones, list(ZONE_SPECS.keys()))
 
     def _reset_detection_state(self):
         self._pending_state = None
         self._pending_count = 0
         self._last_applied_state = None
         self._incomplete_count = 0
-
-    def _set_running(self, running: bool):
-        self._auto_running = running
-        if not running and self._auto_after_id:
-            try:
-                self.root.after_cancel(self._auto_after_id)
-            except tk.TclError:
-                pass
-            self._auto_after_id = None
-        if self.root.winfo_exists():
-            self.pause_btn.config(text='\u23f8' if running else '\u25b6')
-            if running:
-                self._auto_capture_tick()
-
-    def _on_calibration_closed(self, resume: bool):
-        self.calibration_window = None
-        if resume and self.root.winfo_exists():
-            self._set_running(True)
-
-    def _open_calibration(self):
-        if self.calibration_window and self.calibration_window.winfo_exists():
-            self.calibration_window.deiconify()
-            self.calibration_window.lift()
-        else:
-            self.calibration_window = ZoneCalibrationWindow(self)
-
-    def _auto_capture_tick(self):
-        if not self._auto_running or not self.root.winfo_exists():
-            return
-        if not self._auto_scan_busy:
-            try:
-                screenshot = self._mask_own_windows(ImageGrab.grab())
-                self._auto_scan_busy = True
-                threading.Thread(
-                    target=self._run_detection_async,
-                    args=(screenshot, dict(self.zones)),
-                    daemon=True,
-                ).start()
-            except Exception:
-                pass
-        if self._auto_running:
-            self._auto_after_id = self.root.after(self.SCAN_INTERVAL_MS, self._auto_capture_tick)
-
-    def _run_detection_async(self, screenshot, zones):
-        res = err = None
-        try:
-            res = self.detector.analyze_screenshot(screenshot, zones)
-        except Exception as exc:
-            err = exc
-        try:
-            if self.root.winfo_exists():
-                self.root.after(0, lambda: self._handle_detection_result(res, err))
-        except tk.TclError:
-            pass
 
     def _handle_detection_result(self, res, err=None):
         self._auto_scan_busy = False
@@ -906,18 +543,7 @@ class BlackjackPopupApp:
             else:
                 self._set_action_display(action.upper(), action)
                 if evs:
-                    log_detection(dealer, player, res.get('conf', 0.0), action, evs)
-
-    def _on_close(self):
-        self._set_running(False)
-        if self.calibration_window and self.calibration_window.winfo_exists():
-            self.calibration_window.destroy()
-            self.calibration_window = None
-        if self.root.winfo_exists():
-            self.root.destroy()
-
-    def run(self):
-        self.root.mainloop()
+                    log_detection(self._log_file, dealer, player, res.get('conf', 0.0), action, evs)
 
 
 if __name__ == '__main__':
