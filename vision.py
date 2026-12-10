@@ -487,16 +487,42 @@ class SuitTemplateMatcher:
             }
 
     @staticmethod
-    def _trim_to_white_card(sub_rgb: np.ndarray) -> np.ndarray:
-        """Élimine les bordures de tapis sombre autour d'une carte blanche."""
+    def _trim_to_white_card(sub_rgb: np.ndarray, keep_run: str = 'center') -> np.ndarray:
+        """
+        Élimine les bordures de tapis sombre et isole la bande blanche contiguë
+        de la carte courante ('center' pour le petit pip, 'first' pour le grand pip).
+        """
         if sub_rgb.size == 0 or sub_rgb.shape[0] < 5 or sub_rgb.shape[1] < 5:
             return sub_rgb
+        w = sub_rgb.shape[1]
         for thr in (155, 125):
             is_card = (sub_rgb[:, :, 0] > thr) & (sub_rgb[:, :, 1] > thr) & (sub_rgb[:, :, 2] > thr)
-            r_in = np.where(np.sum(is_card, axis=1) >= max(3, int(sub_rgb.shape[1] * 0.20)))[0]
-            c_in = np.where(np.sum(is_card, axis=0) >= max(3, int(sub_rgb.shape[0] * 0.20)))[0]
+            r_in = np.where(np.sum(is_card, axis=1) >= max(3, int(sub_rgb.shape[1] * 0.15)))[0]
+            c_in = np.where(np.sum(is_card, axis=0) >= max(3, int(sub_rgb.shape[0] * 0.15)))[0]
             if len(r_in) >= 5 and len(c_in) >= 5:
-                return sub_rgb[r_in.min():r_in.max() + 1, c_in.min():c_in.max() + 1]
+                runs: list[tuple[int, int]] = []
+                start = int(c_in[0])
+                prev = start
+                for col in c_in[1:]:
+                    c_val = int(col)
+                    if c_val - prev > 2:
+                        if prev - start + 1 >= 5:
+                            runs.append((start, prev))
+                        start = c_val
+                    prev = c_val
+                if prev - start + 1 >= 5:
+                    runs.append((start, prev))
+                if not runs:
+                    continue
+                if keep_run == 'first':
+                    cx0, cx1 = runs[0]
+                else:
+                    mid = w // 2
+                    cx0, cx1 = min(
+                        runs,
+                        key=lambda r: 0 if r[0] <= mid <= r[1] else min(abs(r[0] - mid), abs(r[1] - mid)),
+                    )
+                return sub_rgb[int(r_in.min()):int(r_in.max()) + 1, cx0:cx1 + 1]
         return sub_rgb
 
     @staticmethod
@@ -707,42 +733,42 @@ class SuitTemplateMatcher:
         ).astype(np.uint8)
 
         # 1. Petit pip sous le rang, recadré sur le fond blanc de la carte
-        px0 = max(0, int(cx - 0.58 * bh))
-        px1 = min(w_img, int(cx + 0.58 * bh))
+        px0 = max(0, int(cx - 0.65 * bh))
+        px1 = min(w_img, int(cx + 0.65 * bh))
         if (y1 - y0) > 1.75 * bh:
             py0 = max(0, int(y0 + 1.02 * bh))
         else:
             py0 = max(0, int(max(y1 + 1, y0 + 0.96 * bh)))
-        py1 = min(h_img, int(y0 + 2.28 * bh))
+        py1 = min(h_img, int(y0 + 2.85 * bh))
         small_raw = (
             np.clip(rgb_arr[py0:py1, px0:px1], 0, 255).astype(np.uint8)
             if (px1 - px0 >= 6 and py1 - py0 >= 6) else np.empty((0, 0, 3), dtype=np.uint8)
         )
-        small_card = self._trim_to_white_card(small_raw)
+        small_card = self._trim_to_white_card(small_raw, keep_run='center')
 
         # 2. Grand pip central/bas-droite sur la carte active
         lx0 = max(0, int(cx + 0.35 * bh))
-        lx1 = min(w_img, int(cx + 2.65 * bh))
+        lx1 = min(w_img, int(cx + 2.75 * bh))
         ly0 = max(0, int(y0 + 1.75 * bh))
-        ly1 = min(h_img, int(y0 + 4.10 * bh))
+        ly1 = min(h_img, int(y0 + 5.45 * bh))
         large_raw = (
             np.clip(rgb_arr[ly0:ly1, lx0:lx1], 0, 255).astype(np.uint8)
             if (lx1 - lx0 >= 10 and ly1 - ly0 >= 10) else np.empty((0, 0, 3), dtype=np.uint8)
         )
-        large_card = self._trim_to_white_card(large_raw)
+        large_card = self._trim_to_white_card(large_raw, keep_run='first')
 
         candidates, color_certain = self._classify_candidates(rank_rgb, small_card, large_card)
 
         small_pip = self._extract_pip_crop(
             small_card,
             min_h=max(6, int(0.30 * bh)),
-            max_h=max(12, int(1.25 * bh)),
+            max_h=max(12, int(1.35 * bh)),
             avoid_top_bleed=True,
         )
         large_pip = self._extract_pip_crop(
             large_card,
             min_h=max(14, int(0.75 * bh)),
-            max_h=max(24, int(2.20 * bh)),
+            max_h=max(24, int(2.60 * bh)),
             avoid_top_bleed=False,
         )
 

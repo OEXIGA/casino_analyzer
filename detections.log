@@ -1,162 +1,3 @@
-2026-12-09 21:49:19 | D=6 | P=K,6 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.431 double=-0.862
-2026-12-09 21:49:23 | D=6,J | P=K,6 | conf=0.99 | action=STAND | stand=-0.154 hit=-0.431 double=-0.862
-2026-12-09 21:49:29 | D=8 | P=8,10 | conf=1.00 | action=STAND | stand=+0.106 hit=-0.591 double=-1.182
-2026-12-09 21:49:31 | D=8,8 | P=8,10 | conf=1.00 | action=STAND | stand=+0.106 hit=-0.591 double=-1.182
-2026-12-09 21:49:34 | D=8,8,5 | P=8,10 | conf=1.00 | action=STAND | stand=+0.106 hit=-0.591 double=-1.182
-2026-12-09 21:49:40 | D=J | P=2,6 | conf=0.99 | action=HIT | stand=-0.576 hit=-0.302 double=-0.843
-2026-12-09 21:49:44 | D=J | P=2,6,10 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669
-2026-12-09 21:49:45 | D=J,7 | P=2,6,10 | conf=0.99 | action=STAND | stand=-0.242 hit=-0.669
-2026-12-09 21:57:36 | D=10 | P=2,6 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.302 double=-0.843
-2026-12-09 21:57:40 | D=10 | P=2,6,5 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.462
-2026-12-09 21:57:51 | D=A | P=5,5 | conf=1.00 | action=HIT | stand=-0.769 hit=-0.217 double=-0.578 split=-0.933
-2026-12-09 21:57:57 | D=A | P=5,5,8 | conf=1.00 | action=STAND | stand=-0.377 hit=-0.718
-2026-12-09 21:57:58 | D=A,2 | P=5,5,8 | conf=1.00 | action=STAND | stand=-0.377 hit=-0.718
-2026-12-09 21:58:00 | D=A,2,9 | P=5,5,8 | conf=1.00 | action=STAND | stand=-0.377 hit=-0.718
-2026-12-09 21:58:15 | D=3 | P=3,8 | conf=1.00 | action=DOUBLE | stand=-0.252 hit=+0.260 double=+0.518
-2026-12-09 21:58:25 | D=3,9,Q | P=3,8,6 | conf=1.00 | action=STAND | stand=-0.117 hit=-0.532
-2026-12-10 07:05:30 | D=J | P=K,10 | conf=0.85 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
-2026-12-10 07:05:35 | D=J,Q | P=K,10 | conf=0.94 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
-2026-12-10 07:05:38 | D=J,Q | P=K,10 | conf=1.00 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
-2026-12-10 07:05:45 | D=9 | P=J,J | conf=0.98 | action=STAND | stand=+0.758 hit=-0.851 double=-1.702 split=+0.233
-2026-12-10 07:05:48 | D=9,J | P=J,J | conf=0.99 | action=STAND | stand=+0.758 hit=-0.851 double=-1.702 split=+0.233
-2026-12-10 07:05:55 | D=4 | P=Q,3 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
-2026-12-10 07:05:59 | D=4,J | P=Q,3 | conf=0.99 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
-2026-12-10 07:06:06 | D=3 | P=5,2 | conf=1.00 | action=HIT | stand=-0.252 hit=-0.077 double=-0.360
-2026-12-10 07:06:10 | D=3 | P=5,2,2 | conf=1.00 | action=HIT | stand=-0.252 hit=+0.101
-2026-12-10 07:06:13 | D=3 | P=5,2,2,7 | conf=1.00 | action=STAND | stand=-0.252 hit=-0.464
-2026-12-10 07:06:16 | D=3,5 | P=5,2,2,7 | conf=1.00 | action=STAND | stand=-0.252 hit=-0.464
-2026-12-10 07:06:24 | D=8 | P=8,9 | conf=1.00 | action=STAND | stand=-0.382 hit=-0.506 double=-1.012
-2026-12-10 07:06:27 | D=8,9 | P=8,9 | conf=1.00 | action=STAND | stand=-0.382 hit=-0.506 double=-1.012
-2026-12-10 07:06:34 | D=3 | P=3,J | conf=1.00 | action=STAND | stand=-0.252 hit=-0.291 double=-0.582
-2026-12-10 07:06:38 | D=3,A | P=3,J | conf=1.00 | action=STAND | stand=-0.252 hit=-0.291 double=-0.582
-2026-12-10 07:06:42 | D=3,A,J,A,5 | P=3,J | conf=0.99 | action=STAND | stand=-0.252 hit=-0.291 double=-0.582
-2026-12-10 07:06:47 | D=5 | P=A,5 | conf=1.00 | action=DOUBLE | stand=-0.167 hit=+0.073 double=+0.126
-2026-12-10 07:06:56 | D=5,8,A,2,7 | P=A,5,2 | conf=1.00 | action=STAND | stand=+0.200 hit=+0.148
-2026-12-10 07:09:30 | P=10♣,A♥ | B=- | opp=3 | pot=45 | call=15 | p_stack=328 | opp_stacks=490,637 | spr=7.3 | conf=1.00 | action=FOLD | wr=32.3%
-2026-12-10 07:09:36 | P=10♣,A♥ | B=- | opp=2 | pot=45 | call=15 | p_stack=328 | opp_stacks=490,637 | spr=7.3 | conf=1.00 | action=CALL | wr=44.8%
-2026-12-10 07:09:45 | P=10♣,A♥ | B=A♣,6♠,4♠ | opp=2 | pot=45 | call=check | p_stack=328 | opp_stacks=490,637 | spr=7.3 | conf=1.00 | action=RAISE | wr=69.1%
-2026-12-10 07:09:53 | P=10♣,A♥ | B=A♣,6♠,4♠ | opp=2 | pot=45 | call=check | p_stack=313 | opp_stacks=490,637 | spr=7.0 | conf=1.00 | action=RAISE | wr=69.1%
-2026-12-10 07:10:02 | P=10♣,A♥ | B=A♣,6♠,4♠ | opp=2 | pot=90 | call=check | p_stack=373 | opp_stacks=490,637 | spr=4.1 | conf=1.00 | action=RAISE | wr=69.1%
-2026-12-10 07:11:29 | P=Q♠,Q♣ | B=7♣,A♠,9♣ | opp=2 | pot=105 | call=78 | p_stack=313 | opp_stacks=633,449 | spr=3.0 | conf=1.00 | action=CALL | wr=57.4%
-2026-12-10 07:13:02 | P=10♠,Q♠ | B=K♥,7♣,5♠ | opp=2 | pot=100 | call=check | p_stack=263 | opp_stacks=1137 | spr=2.6 | conf=1.00 | action=CHECK | wr=28.7%
-2026-12-10 07:13:17 | P=10♠,Q♠ | B=K♠,7♣,5♠,Q♥ | opp=2 | pot=100 | call=check | p_stack=263 | opp_stacks=1137 | spr=2.6 | conf=1.00 | action=RAISE | wr=67.9%
-2026-12-10 07:15:05 | P=5♠,6♣ | B=4♠,8♣,2♠,7♠ | opp=2 | pot=250 | call=176 | p_stack=503 | opp_stacks=657 | spr=2.0 | conf=1.00 | action=CALL | wr=79.5%
-2026-12-10 07:15:34 | P=A♠,6♠ | B=6♥,2♠,K♠,Q♠,9♠ | opp=2 | pot=234 | call=check | p_stack=1266 | opp_stacks=- | spr=5.4 | conf=1.00 | action=ALL-IN | wr=99.8%
-2026-12-10 07:15:48 | P=9♠,4♣ | B=6♣,K♠,5♠ | opp=2 | pot=240 | call=check | p_stack=1152 | opp_stacks=108 | spr=0.5 | conf=1.00 | action=CHECK | wr=15.9%
-2026-12-10 09:30:15 | P=10♥,K♣ | B=3♦,3♥,K♥,7♣ | opp=1 | pot=40 | call=check | p_stack=480 | opp_stacks=500,480 | spr=12.0 | conf=0.99 | action=RAISE | wr=83.0%
-2026-12-10 09:30:21 | P=10♥,K♣ | B=3♦,3♥,K♥,7♣ | opp=1 | pot=40 | call=check | p_stack=460 | opp_stacks=500,480 | spr=11.5 | conf=0.99 | action=RAISE | wr=83.0%
-2026-12-10 09:30:28 | P=10♥,K♣ | B=3♦,3♥,K♥,7♣,3♣ | opp=1 | pot=122 | call=42 | p_stack=460 | opp_stacks=500,480 | spr=3.8 | conf=1.00 | action=ALL-IN | wr=90.8%
-2026-12-10 09:30:37 | P=10♥,K♣ | B=3♦,3♥,K♥,7♣,3♣ | opp=1 | pot=582 | call=check | p_stack=582 | opp_stacks=500,480 | spr=0.9 | conf=1.00 | action=ALL-IN | wr=90.8%
-2026-12-10 09:30:44 | P=5♣,10♣ | B=- | opp=1 | pot=30 | call=10 | p_stack=572 | opp_stacks=480,418 | spr=16.0 | conf=0.99 | action=CALL | wr=46.7%
-2026-12-10 09:30:52 | P=5♣,10♣ | B=- | opp=1 | pot=30 | call=check | p_stack=562 | opp_stacks=480,418 | spr=16.0 | conf=0.99 | action=CHECK | wr=46.7%
-2026-12-10 09:30:53 | P=5♣,10♣ | B=3♥,10♥,A♠ | opp=1 | pot=30 | call=check | p_stack=562 | opp_stacks=480,418 | spr=16.0 | conf=1.00 | action=CHECK | wr=68.9%
-2026-12-10 09:31:05 | P=5♣,10♣ | B=3♥,10♥,A♠,9♥ | opp=1 | pot=30 | call=check | p_stack=562 | opp_stacks=480,418 | spr=16.0 | conf=1.00 | action=CHECK | wr=64.4%
-2026-12-10 09:31:12 | P=5♣,10♣ | B=3♥,10♥,A♣,9♥,7♥ | opp=1 | pot=30 | call=check | p_stack=562 | opp_stacks=480,418 | spr=16.0 | conf=0.99 | action=CHECK | wr=45.2%
-2026-12-10 09:31:14 | P=5♣,10♣ | B=3♥,10♥,A♣,9♥,7♥ | opp=1 | pot=30 | call=29 | p_stack=562 | opp_stacks=480,418 | spr=16.0 | conf=0.99 | action=FOLD | wr=45.2%
-2026-12-10 09:32:19 | P=A♥,2♣ | B=3♣,K♣,8♦ | opp=1 | pot=30 | call=10 | p_stack=562 | opp_stacks=490,418 | spr=16.3 | conf=1.00 | action=CALL | wr=46.1%
-2026-12-10 09:32:28 | P=A♥,2♣ | B=3♣,K♣,8♦ | opp=1 | pot=30 | call=check | p_stack=532 | opp_stacks=490,418 | spr=16.3 | conf=1.00 | action=CHECK | wr=46.1%
-2026-12-10 09:32:30 | P=A♥,2♣ | B=3♣,K♣,8♦,4♦ | opp=1 | pot=30 | call=check | p_stack=532 | opp_stacks=490,418 | spr=16.3 | conf=1.00 | action=CHECK | wr=43.8%
-2026-12-10 09:32:38 | P=A♥,2♣ | B=3♣,K♣,8♦,4♦ | opp=1 | pot=118 | call=38 | p_stack=532 | opp_stacks=490,418 | spr=4.2 | conf=1.00 | action=CALL | wr=43.8%
-2026-12-10 09:34:05 | P=J♠,9♥ | B=- | opp=2 | pot=176 | call=check | p_stack=464 | opp_stacks=140,851 | spr=2.6 | conf=0.82 | action=CHECK | wr=37.4%
-2026-12-10 09:34:15 | P=J♠,9♥ | B=4♦,6♦,5♣ | opp=1 | pot=176 | call=check | p_stack=406 | opp_stacks=140,778 | spr=2.3 | conf=0.97 | action=CHECK | wr=27.4%
-2026-12-10 09:34:22 | P=J♠,9♥ | B=4♦,6♦,5♣ | opp=1 | pot=176 | call=106 | p_stack=406 | opp_stacks=140,778 | spr=2.3 | conf=0.97 | action=FOLD | wr=27.4%
-2026-12-10 09:34:36 | P=A♥,K♣ | B=- | opp=1 | pot=45 | call=30 | p_stack=406 | opp_stacks=125,924,30 | spr=9.0 | conf=0.99 | action=CALL | wr=66.4%
-2026-12-10 09:34:42 | P=A♥,K♣ | B=- | opp=3 | pot=45 | call=30 | p_stack=376 | opp_stacks=125,924,30 | spr=8.4 | conf=0.99 | action=FOLD | wr=38.1%
-2026-12-10 09:34:48 | P=A♥,K♣ | B=A♠,J♣,3♣ | opp=2 | pot=200 | call=30 | p_stack=376 | opp_stacks=110,924 | spr=1.9 | conf=0.99 | action=RAISE | wr=77.1%
-2026-12-10 09:34:52 | P=A♥,K♣ | B=A♠,J♣,3♣ | opp=2 | pot=200 | call=110 | p_stack=376 | opp_stacks=924 | spr=1.9 | conf=0.99 | action=CALL | wr=77.1%
-2026-12-10 09:35:13 | P=7♥,3♣ | B=- | opp=1 | pot=102 | call=42 | p_stack=546 | opp_stacks=606,15 | spr=5.3 | conf=1.00 | action=FOLD | wr=36.8%
-2026-12-10 09:35:22 | P=7♥,3♣ | B=10♣,Q♥,3♦ | opp=1 | pot=144 | call=check | p_stack=546 | opp_stacks=852 | spr=3.8 | conf=0.91 | action=CHECK | wr=57.5%
-2026-12-10 09:35:29 | P=7♥,3♣ | B=10♣,Q♥,3♦ | opp=1 | pot=144 | call=123 | p_stack=504 | opp_stacks=852 | spr=3.5 | conf=0.91 | action=FOLD | wr=57.5%
-2026-12-10 09:35:42 | P=A♥,4♣ | B=- | opp=1 | pot=75 | call=25 | p_stack=479 | opp_stacks=946,50 | spr=6.4 | conf=1.00 | action=CALL | wr=58.0%
-2026-12-10 09:35:53 | P=A♥,4♣ | B=- | opp=1 | pot=1046 | call=454 | p_stack=454 | opp_stacks=946,50 | spr=0.4 | conf=1.00 | action=FOLD | wr=58.0%
-2026-12-10 09:36:08 | P=9♠,6♣ | B=- | opp=1 | pot=75 | call=454 | p_stack=479 | opp_stacks=1021 | spr=6.4 | conf=1.00 | action=FOLD | wr=44.2%
-2026-12-10 09:36:28 | P=3♣,7♣ | B=- | opp=1 | pot=75 | call=check | p_stack=454 | opp_stacks=1046,25 | spr=6.0 | conf=1.00 | action=CHECK | wr=41.6%
-2026-12-10 09:36:35 | P=6♠,5♣ | B=- | opp=1 | pot=75 | call=25 | p_stack=429 | opp_stacks=1046,25 | spr=5.7 | conf=0.99 | action=FOLD | wr=38.7%
-2026-12-10 09:36:41 | P=6♠,5♣ | B=- | opp=1 | pot=100 | call=25 | p_stack=404 | opp_stacks=1046,25 | spr=4.0 | conf=0.99 | action=CALL | wr=38.7%
-2026-12-10 09:36:44 | P=6♠,5♣ | B=- | opp=1 | pot=1096 | call=404 | p_stack=404 | opp_stacks=46 | spr=0.0 | conf=0.99 | action=FOLD | wr=38.7%
-2026-12-10 09:37:03 | P=5♠,8♣ | B=- | opp=1 | pot=160 | call=check | p_stack=324 | opp_stacks=1056,40 | spr=2.0 | conf=1.00 | action=CHECK | wr=40.3%
-2026-12-10 09:37:10 | P=5♠,8♣ | B=6♦,2♣,2♥ | opp=1 | pot=160 | call=check | p_stack=324 | opp_stacks=1016 | spr=2.0 | conf=1.00 | action=CHECK | wr=27.6%
-2026-12-10 09:37:23 | P=5♠,8♣ | B=6♦,2♣,2♥,7♦ | opp=1 | pot=160 | call=check | p_stack=324 | opp_stacks=1016 | spr=2.0 | conf=1.00 | action=CHECK | wr=28.8%
-2026-12-10 09:37:28 | P=5♠,8♣ | B=6♦,2♣,2♥,7♦,2♦ | opp=1 | pot=160 | call=check | p_stack=324 | opp_stacks=1016 | spr=2.0 | conf=1.00 | action=CHECK | wr=5.8%
-2026-12-10 09:37:31 | P=5♠,8♣ | B=6♦,2♣,2♥,7♦,2♦ | opp=1 | pot=160 | call=check | p_stack=236 | opp_stacks=1016 | spr=1.5 | conf=1.00 | action=CHECK | wr=5.8%
-2026-12-10 09:37:51 | P=9♦,5♣ | B=6♠,3♣,7♥ | opp=1 | pot=160 | call=93 | p_stack=156 | opp_stacks=1184 | spr=1.0 | conf=1.00 | action=FOLD | wr=43.9%
-2026-12-10 09:37:55 | P=9♦,5♣ | B=6♣,3♣,7♥,10♥ | opp=1 | pot=509 | call=63 | p_stack=156 | opp_stacks=928,163 | spr=0.3 | conf=1.00 | action=FOLD | wr=26.5%
-2026-12-10 09:38:06 | P=4♣,8♣ | B=- | opp=1 | pot=103 | call=check | p_stack=103 | opp_stacks=1397,40 | spr=1.0 | conf=1.00 | action=CHECK | wr=43.0%
-2026-12-10 09:38:13 | P=K♠,10♣ | B=- | opp=1 | pot=120 | call=40 | p_stack=63 | opp_stacks=1397,40 | spr=0.5 | conf=1.00 | action=CALL | wr=59.7%
-2026-12-10 09:38:15 | P=K♠,10♣ | B=- | opp=1 | pot=120 | call=40 | p_stack=23 | opp_stacks=1397,40 | spr=0.2 | conf=1.00 | action=FOLD | wr=59.7%
-2026-12-10 09:38:18 | P=K♠,10♣ | B=- | opp=1 | pot=1477 | call=23 | p_stack=23 | opp_stacks=1397,40 | spr=0.0 | conf=1.00 | action=CALL | wr=59.7%
-2026-12-10 09:38:43 | P=J♦,9♦ | B=2♥,A♣,3♣ | opp=1 | pot=160 | call=check | p_stack=126 | opp_stacks=1214 | spr=0.8 | conf=1.00 | action=CHECK | wr=32.0%
-2026-12-10 09:38:46 | P=J♦,9♦ | B=2♥,A♣,3♣ | opp=1 | pot=160 | call=88 | p_stack=126 | opp_stacks=1214 | spr=0.8 | conf=1.00 | action=FOLD | wr=32.0%
-2026-12-10 09:39:24 | P=A♥,6♥ | B=- | opp=1 | pot=240 | call=check | p_stack=132 | opp_stacks=1128,120 | spr=0.6 | conf=1.00 | action=CHECK | wr=59.3%
-2026-12-10 09:39:45 | P=A♥,6♥ | B=7♣,8♦,10♣ | opp=1 | pot=240 | call=check | p_stack=132 | opp_stacks=1128 | spr=0.6 | conf=1.00 | action=CHECK | wr=46.3%
-2026-12-10 09:39:56 | P=A♥,6♥ | B=7♣,8♦,10♣ | opp=1 | pot=240 | call=132 | p_stack=132 | opp_stacks=1128 | spr=0.6 | conf=1.00 | action=FOLD | wr=46.3%
-2026-12-10 09:42:23 | D=7 | P=8,K | conf=1.00 | action=STAND | stand=+0.400 hit=-0.591 double=-1.182
-2026-12-10 09:42:27 | D=7,10 | P=8,K | conf=1.00 | action=STAND | stand=+0.400 hit=-0.591 double=-1.182
-2026-12-10 09:42:32 | D=K | P=4,6 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.045 double=-0.150
-2026-12-10 09:42:38 | D=K | P=4,6,J | conf=0.99 | action=STAND | stand=+0.435 hit=-0.855
-2026-12-10 09:42:40 | D=K,K | P=4,6,J | conf=1.00 | action=STAND | stand=+0.435 hit=-0.855
-2026-12-10 09:42:46 | D=5 | P=K,2 | conf=1.00 | action=STAND | stand=-0.167 hit=-0.193 double=-0.387
-2026-12-10 09:42:50 | D=5,10 | P=K,2 | conf=1.00 | action=STAND | stand=-0.167 hit=-0.193 double=-0.387
-2026-12-10 09:43:00 | D=10 | P=5,7 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.421 double=-0.878
-2026-12-10 09:43:10 | D=J | P=K,3 | conf=0.99 | action=HIT | stand=-0.576 hit=-0.462 double=-0.943
-2026-12-10 09:43:15 | D=J | P=K,3,6 | conf=1.00 | action=STAND | stand=-0.019 hit=-0.744
-2026-12-10 09:43:18 | D=J,6 | P=K,3,6 | conf=1.00 | action=STAND | stand=-0.019 hit=-0.744
-2026-12-10 09:43:24 | D=9 | P=Q,2 | conf=1.00 | action=HIT | stand=-0.543 hit=-0.340 double=-0.738
-2026-12-10 09:43:29 | D=9 | P=Q,2,6 | conf=1.00 | action=STAND | stand=-0.183 hit=-0.617
-2026-12-10 09:43:32 | D=9,7 | P=Q,2,6 | conf=1.00 | action=STAND | stand=-0.183 hit=-0.617
-2026-12-10 09:43:40 | D=3,7 | P=A,Q | conf=1.00 | action=STAND | stand=+0.885 hit=+0.260 double=+0.518
-2026-12-10 09:43:46 | D=4 | P=7,6 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
-2026-12-10 09:43:49 | D=A | P=7,6 | conf=1.00 | action=HIT | stand=-0.769 hit=-0.553 double=-1.178
-2026-12-10 09:43:58 | D=6 | P=Q,9 | conf=1.00 | action=STAND | stand=+0.496 hit=-0.723 double=-1.445
-2026-12-10 09:44:00 | D=6,4 | P=Q,9 | conf=1.00 | action=STAND | stand=+0.496 hit=-0.723 double=-1.445
-2026-12-10 09:44:07 | D=4 | P=3,2 | conf=1.00 | action=HIT | stand=-0.211 hit=-0.061 double=-0.422
-2026-12-10 09:44:09 | D=4 | P=3,2,8 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274
-2026-12-10 09:44:13 | D=4,3 | P=3,2,8 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274
-2026-12-10 09:44:21 | D=10 | P=Q,6 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.569 double=-1.139
-2026-12-10 09:44:29 | D=10,5,4 | P=Q,6,5 | conf=1.00 | action=STAND | stand=+0.889 hit=-1.000
-2026-12-10 09:44:40 | D=2 | P=6,2,3 | conf=0.96 | action=HIT | stand=-0.293 hit=+0.238
-2026-12-10 09:44:44 | D=2 | P=6,2,10 | conf=1.00 | action=STAND | stand=+0.122 hit=-0.622
-2026-12-10 09:44:47 | D=2,10 | P=6,2,10 | conf=1.00 | action=STAND | stand=+0.122 hit=-0.622
-2026-12-10 09:44:55 | D=10 | P=K,K | conf=1.00 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
-2026-12-10 09:44:58 | D=10,2 | P=K,K | conf=1.00 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
-2026-12-10 09:45:06 | D=4 | P=5,8 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
-2026-12-10 09:45:11 | D=4,J | P=5,8 | conf=0.99 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
-2026-12-10 09:45:19 | D=Q | P=7,3 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.045 double=-0.150
-2026-12-10 09:45:23 | D=Q | P=7,3,9 | conf=1.00 | action=STAND | stand=-0.019 hit=-0.744
-2026-12-10 09:45:25 | D=Q,6 | P=7,3,9 | conf=1.00 | action=STAND | stand=-0.019 hit=-0.744
-2026-12-10 09:45:29 | D=Q,6,5 | P=7,3,9 | conf=1.00 | action=STAND | stand=-0.019 hit=-0.744
-2026-12-10 09:45:33 | D=6 | P=6,A | conf=1.00 | action=DOUBLE | stand=+0.012 hit=+0.128 double=+0.256
-2026-12-10 09:45:40 | D=6,A | P=6,A,3 | conf=1.00 | action=STAND | stand=+0.704 hit=+0.288
-2026-12-10 09:46:25 | D=J | P=7,K | conf=0.99 | action=STAND | stand=-0.464 hit=-0.611 double=-1.221
-2026-12-10 09:46:27 | D=J,6 | P=7,K | conf=1.00 | action=STAND | stand=-0.464 hit=-0.611 double=-1.221
-2026-12-10 09:46:35 | D=K | P=3,10 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.462 double=-0.943
-2026-12-10 09:46:44 | D=6 | P=2,6 | conf=1.00 | action=HIT | stand=-0.154 hit=+0.115 double=+0.087
-2026-12-10 09:46:48 | D=6 | P=2,6,8 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.431
-2026-12-10 09:46:52 | D=6,2 | P=2,6,8 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.431
-2026-12-10 09:46:56 | D=6,2,9 | P=2,6,8 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.431
-2026-12-10 09:56:31 | P=J♥,3♦ | B=- | opp=1 | pot=30 | call=- | p_stack=490 | opp_stacks=480,500,20 | spr=16.3 | conf=0.98 | action=FOLD | wr=44.5%
-2026-12-10 09:57:26 | P=J♥,10♣ | B=Q♦,8♣,6♣ | opp=1 | pot=40 | call=- | p_stack=470 | opp_stacks=500,490 | spr=11.8 | conf=1.00 | action=FOLD | wr=49.8%
-2026-12-10 09:57:40 | P=5♣,9♣ | B=- | opp=2 | pot=30 | call=- | p_stack=460 | opp_stacks=480,530,20 | spr=15.3 | conf=1.00 | action=FOLD | wr=29.6%
-2026-12-10 09:57:45 | P=5♣,9♣ | B=- | opp=1 | pot=30 | call=- | p_stack=460 | opp_stacks=480,530,20 | spr=15.3 | conf=1.00 | action=FOLD | wr=44.7%
-2026-12-10 09:57:51 | P=8♠,A♦ | B=- | opp=2 | pot=30 | call=- | p_stack=460 | opp_stacks=500,510,10,20 | spr=15.3 | conf=1.00 | action=CALL | wr=38.8%
-2026-12-10 09:57:57 | P=8♠,A♦ | B=- | opp=2 | pot=30 | call=- | p_stack=440 | opp_stacks=500,510,10,20 | spr=14.7 | conf=1.00 | action=CALL | wr=38.8%
-2026-12-10 09:58:05 | P=8♠,A♦ | B=Q♥,6♣,J♥ | opp=1 | pot=30 | call=check | p_stack=440 | opp_stacks=500,510 | spr=14.7 | conf=0.90 | action=CHECK | wr=46.1%
-2026-12-10 09:58:12 | P=8♠,A♦ | B=Q♥,6♣,J♥,3♦ | opp=1 | pot=30 | call=check | p_stack=440 | opp_stacks=500,510 | spr=14.7 | conf=0.95 | action=CHECK | wr=43.9%
-2026-12-10 09:58:19 | P=8♠,A♦ | B=Q♥,6♣,J♥,3♦,4♦ | opp=1 | pot=30 | call=- | p_stack=440 | opp_stacks=500,510 | spr=14.7 | conf=0.99 | action=FOLD | wr=32.1%
-2026-12-10 09:58:30 | P=8♣,7♣ | B=- | opp=1 | pot=45 | call=- | p_stack=440 | opp_stacks=500,545,15 | spr=9.8 | conf=1.00 | action=FOLD | wr=48.0%
-2026-12-10 09:58:35 | P=8♣,7♣ | B=- | opp=1 | pot=45 | call=check | p_stack=410 | opp_stacks=500,545,15 | spr=9.1 | conf=1.00 | action=CHECK | wr=48.0%
-2026-12-10 09:58:47 | P=5♣,10♣ | B=- | opp=2 | pot=123 | call=- | p_stack=395 | opp_stacks=470,512,30,78 | spr=3.2 | conf=1.00 | action=FOLD | wr=31.8%
-2026-12-10 09:59:20 | P=6♣,10♣ | B=- | opp=1 | pot=45 | call=- | p_stack=380 | opp_stacks=1075,30 | spr=8.4 | conf=1.00 | action=FOLD | wr=47.6%
-2026-12-10 09:59:30 | P=6♥,5♣ | B=- | opp=1 | pot=45 | call=- | p_stack=380 | opp_stacks=1075,30 | spr=8.4 | conf=1.00 | action=FOLD | wr=39.7%
-2026-12-10 09:59:33 | P=6♥,5♣ | B=- | opp=1 | pot=45 | call=- | p_stack=395 | opp_stacks=1075,30 | spr=8.8 | conf=1.00 | action=FOLD | wr=39.7%
-2026-12-10 09:59:40 | P=3♣,Q♣ | B=- | opp=1 | pot=45 | call=- | p_stack=380 | opp_stacks=1075,30 | spr=8.4 | conf=1.00 | action=FOLD | wr=50.5%
-2026-12-10 09:59:54 | P=10♠,Q♣ | B=- | opp=1 | pot=75 | call=- | p_stack=405 | opp_stacks=1075,30 | spr=5.4 | conf=1.00 | action=CALL | wr=57.3%
-2026-12-10 10:00:15 | P=8♠,A♣ | B=9♣,5♣,Q♣,5♥ | opp=1 | pot=100 | call=- | p_stack=305 | opp_stacks=890,105 | spr=3.0 | conf=1.00 | action=CALL | wr=59.0%
-2026-12-10 10:00:27 | P=8♠,A♣ | B=9♣,5♣,Q♣,5♥,4♦ | opp=1 | pot=100 | call=check | p_stack=200 | opp_stacks=890 | spr=2.0 | conf=1.00 | action=CHECK | wr=40.8%
-2026-12-10 10:00:53 | P=2♣,7♥ | B=- | opp=1 | pot=75 | call=- | p_stack=225 | opp_stacks=1275,25 | spr=3.0 | conf=1.00 | action=FOLD | wr=35.0%
-2026-12-10 10:00:59 | P=10♣,7♦ | B=- | opp=1 | pot=75 | call=- | p_stack=200 | opp_stacks=1275,25 | spr=2.7 | conf=1.00 | action=FOLD | wr=46.8%
-2026-12-10 10:01:06 | P=10♣,7♦ | B=- | opp=1 | pot=100 | call=- | p_stack=175 | opp_stacks=1275,25 | spr=1.8 | conf=1.00 | action=FOLD | wr=46.8%
-2026-12-10 10:01:12 | P=10♣,7♦ | B=J♥,9♣,A♣ | opp=1 | pot=100 | call=check | p_stack=175 | opp_stacks=1225 | spr=1.8 | conf=0.96 | action=CHECK | wr=44.6%
 2026-12-10 10:01:23 | P=10♣,7♦ | B=J♥,9♣,A♣,A♥,8♦ | opp=1 | pot=100 | call=- | p_stack=175 | opp_stacks=1225 | spr=1.8 | conf=0.98 | action=ALL-IN | wr=95.9%
 2026-12-10 10:01:29 | P=10♣,7♦ | B=J♥,9♣,A♣,A♥,8♦ | opp=1 | pot=100 | call=- | p_stack=- | opp_stacks=1225 | spr=12.2 | conf=0.98 | action=ALL-IN | wr=95.9%
 2026-12-10 10:01:34 | P=10♥,7♦ | B=J♥,9♣,8♦ | opp=1 | pot=450 | call=- | p_stack=450 | opp_stacks=1050,10 | spr=1.0 | conf=1.00 | action=ALL-IN | wr=91.4%
@@ -283,3 +124,377 @@
 2026-12-10 11:23:54 | P=3♠,Q♥ | B=- | opp=2 | pot=45 | call=check | p_stack=79 | opp_stacks=480,911 | spr=1.8 | conf=1.00 | action=CHECK | wr=28.2%
 2026-12-10 11:23:56 | P=3♠,Q♥ | B=- | opp=3 | pot=120 | call=check | p_stack=79 | opp_stacks=405,896,75,15 | spr=0.7 | conf=1.00 | action=CHECK | wr=20.1%
 2026-12-10 11:23:59 | P=3♠,Q♥ | B=- | opp=1 | pot=120 | call=45 | p_stack=79 | opp_stacks=405,896,75,15 | spr=0.7 | conf=1.00 | action=FOLD | wr=47.5%
+2026-12-10 11:40:16 | P=6♣,3♠ | B=- | opp=1 | pot=- | call=check | p_stack=- | opp_stacks=500,490 | spr=- | conf=0.99 | action=CHECK | wr=35.6%
+2026-12-10 11:40:17 | P=6♣,3♠ | B=- | opp=1 | pot=- | call=check | p_stack=30 | opp_stacks=500,490,30 | spr=- | conf=1.00 | action=CHECK | wr=35.6%
+2026-12-10 11:40:29 | P=A♥,8♦ | B=- | opp=2 | pot=- | call=41 | p_stack=- | opp_stacks=480,439 | spr=- | conf=1.00 | action=FOLD | wr=39.1%
+2026-12-10 11:40:31 | P=A♥,8♦ | B=- | opp=2 | pot=81 | call=41 | p_stack=500 | opp_stacks=480,439,20,51 | spr=5.9 | conf=1.00 | action=FOLD | wr=39.1%
+2026-12-10 11:40:38 | P=A♥,8♦ | B=- | opp=2 | pot=122 | call=check | p_stack=459 | opp_stacks=480,439,20,51 | spr=3.8 | conf=1.00 | action=CHECK | wr=39.1%
+2026-12-10 11:40:49 | P=A♥,8♦ | B=K♦,7♣,3♦ | opp=1 | pot=122 | call=check | p_stack=459 | opp_stacks=480,439 | spr=3.8 | conf=1.00 | action=CHECK | wr=51.7%
+2026-12-10 11:40:50 | P=A♥,8♦ | B=K♦,7♣,3♦ | opp=1 | pot=- | call=check | p_stack=459 | opp_stacks=480,439 | spr=- | conf=1.00 | action=CHECK | wr=51.7%
+2026-12-10 11:40:58 | P=A♥,8♦ | B=K♦,7♣,3♦,5♦ | opp=1 | pot=- | call=check | p_stack=459 | opp_stacks=480,439 | spr=- | conf=1.00 | action=CHECK | wr=46.9%
+2026-12-10 11:41:02 | P=A♥,8♦ | B=K♦,7♣,3♦,5♦,6♠ | opp=1 | pot=- | call=check | p_stack=459 | opp_stacks=480,439 | spr=- | conf=1.00 | action=CHECK | wr=21.1%
+2026-12-10 11:41:09 | P=A♥,8♦ | B=K♦,7♣,3♦,5♦,6♠ | opp=1 | pot=122 | call=check | p_stack=581 | opp_stacks=480,439 | spr=3.9 | conf=1.00 | action=CHECK | wr=21.1%
+2026-12-10 11:41:10 | P=A♥,8♦ | B=K♦,7♣,6♣ | opp=1 | pot=122 | call=check | p_stack=581 | opp_stacks=480,439,10 | spr=3.9 | conf=1.00 | action=CHECK | wr=47.9%
+2026-12-10 11:41:17 | P=K♦,5♦ | B=- | opp=2 | pot=- | call=20 | p_stack=581 | opp_stacks=470,419,20 | spr=- | conf=1.00 | action=FOLD | wr=35.0%
+2026-12-10 11:41:28 | P=7♣,5♦ | B=- | opp=2 | pot=- | call=check | p_stack=561 | opp_stacks=470,439,10 | spr=- | conf=1.00 | action=CHECK | wr=24.6%
+2026-12-10 11:41:30 | P=7♣,5♦ | B=- | opp=3 | pot=- | call=check | p_stack=561 | opp_stacks=470,439,10 | spr=- | conf=1.00 | action=CHECK | wr=20.9%
+2026-12-10 11:41:33 | P=7♣,5♦ | B=- | opp=1 | pot=- | call=39 | p_stack=561 | opp_stacks=411,439,10 | spr=- | conf=1.00 | action=FOLD | wr=40.7%
+2026-12-10 11:41:53 | P=3♥,9♥ | B=- | opp=1 | pot=- | call=10 | p_stack=551 | opp_stacks=480,439 | spr=- | conf=1.00 | action=FOLD | wr=44.1%
+2026-12-10 11:42:02 | P=K♦,J♦ | B=- | opp=1 | pot=15 | call=30 | p_stack=551 | opp_stacks=480,439 | spr=32.0 | conf=0.99 | action=FOLD | wr=63.4%
+2026-12-10 11:42:19 | P=K♦,J♦ | B=- | opp=2 | pot=15 | call=check | p_stack=521 | opp_stacks=480,439 | spr=32.0 | conf=0.99 | action=CHECK | wr=48.2%
+2026-12-10 11:42:20 | P=K♦,J♦ | B=- | opp=2 | pot=15 | call=check | p_stack=521 | opp_stacks=480,409,30 | spr=32.0 | conf=0.99 | action=CHECK | wr=48.2%
+2026-12-10 11:42:22 | P=K♦,J♦ | B=- | opp=3 | pot=15 | call=check | p_stack=521 | opp_stacks=480,409,30 | spr=32.0 | conf=0.99 | action=CHECK | wr=35.6%
+2026-12-10 11:42:23 | P=K♦,J♦ | B=10♦ | opp=3 | pot=15 | call=check | p_stack=521 | opp_stacks=480,409,30 | spr=32.0 | conf=1.00 | action=RAISE | wr=46.8%
+2026-12-10 11:42:23 | P=K♦,J♦ | B=10♦,9♥,A♠ | opp=3 | pot=15 | call=check | p_stack=521 | opp_stacks=480,409 | spr=32.0 | conf=1.00 | action=CHECK | wr=32.8%
+2026-12-10 11:42:23 | P=K♦,J♦ | B=10♦,9♥,A♣ | opp=3 | pot=15 | call=check | p_stack=521 | opp_stacks=480,409 | spr=32.0 | conf=0.99 | action=CHECK | wr=32.7%
+2026-12-10 11:42:24 | P=K♦,J♦ | B=10♦,9♥,A♣ | opp=3 | pot=- | call=check | p_stack=521 | opp_stacks=480,409 | spr=- | conf=0.99 | action=CHECK | wr=32.7%
+2026-12-10 11:42:29 | P=K♦,J♦ | B=10♦,9♥,A♣ | opp=3 | pot=- | call=50 | p_stack=521 | opp_stacks=430,409,50 | spr=- | conf=0.99 | action=FOLD | wr=32.7%
+2026-12-10 11:42:30 | P=K♦,J♦ | B=10♦,9♥,A♣ | opp=1 | pot=- | call=50 | p_stack=521 | opp_stacks=430,409,50 | spr=- | conf=0.99 | action=FOLD | wr=59.9%
+2026-12-10 11:42:32 | P=K♦,J♦ | B=10♦,9♥,A♣ | opp=1 | pot=- | call=check | p_stack=421 | opp_stacks=430,409,50 | spr=- | conf=0.99 | action=CHECK | wr=59.9%
+2026-12-10 11:42:34 | P=K♦,J♦ | B=10♦,9♥,A♠,3♥ | opp=1 | pot=- | call=check | p_stack=421 | opp_stacks=430,409,50 | spr=- | conf=1.00 | action=CHECK | wr=48.4%
+2026-12-10 11:42:34 | P=K♦,J♦ | B=10♦,9♥,A♣,3♥ | opp=1 | pot=- | call=check | p_stack=421 | opp_stacks=430,409,50 | spr=- | conf=1.00 | action=CHECK | wr=50.0%
+2026-12-10 11:42:36 | P=K♦,J♦ | B=10♦,9♥,A♣,3♥ | opp=1 | pot=- | call=216 | p_stack=421 | opp_stacks=430,409,50 | spr=- | conf=1.00 | action=FOLD | wr=50.0%
+2026-12-10 11:42:40 | P=K♦,J♦ | B=10♦,9♥,A♣,3♥ | opp=1 | pot=- | call=216 | p_stack=205 | opp_stacks=164,409 | spr=- | conf=1.00 | action=FOLD | wr=50.0%
+2026-12-10 11:42:40 | P=K♦,J♦ | B=10♦,9♥,A♣,3♥,2♣ | opp=1 | pot=- | call=216 | p_stack=205 | opp_stacks=164,409 | spr=- | conf=1.00 | action=FOLD | wr=35.9%
+2026-12-10 11:42:42 | P=K♦,J♦ | B=10♦,9♥,A♣,3♥,2♣ | opp=1 | pot=- | call=164 | p_stack=205 | opp_stacks=164,409 | spr=- | conf=1.00 | action=FOLD | wr=35.9%
+2026-12-10 11:42:46 | P=K♦,J♦ | B=10♦,9♥,A♣,3♥,2♣ | opp=1 | pot=- | call=164 | p_stack=41 | opp_stacks=1050,409,10 | spr=- | conf=1.00 | action=FOLD | wr=35.9%
+2026-12-10 11:42:51 | P=4♥,K♠ | B=- | opp=2 | pot=15 | call=164 | p_stack=11 | opp_stacks=1050,394 | spr=0.7 | conf=0.99 | action=FOLD | wr=32.7%
+2026-12-10 11:42:53 | P=4♥,K♠ | B=- | opp=2 | pot=- | call=164 | p_stack=11 | opp_stacks=966,394,84,15 | spr=- | conf=0.99 | action=FOLD | wr=32.7%
+2026-12-10 11:42:56 | P=4♥,K♠ | B=- | opp=2 | pot=- | call=11 | p_stack=11 | opp_stacks=966,394,84,15 | spr=- | conf=0.99 | action=FOLD | wr=32.7%
+2026-12-10 11:43:02 | P=3♣,9♦ | B=- | opp=2 | pot=- | call=11 | p_stack=- | opp_stacks=1065,394 | spr=- | conf=1.00 | action=FOLD | wr=24.7%
+2026-12-10 11:43:06 | P=3♣,9♦ | B=- | opp=2 | pot=41 | call=check | p_stack=- | opp_stacks=1065,394 | spr=26.0 | conf=1.00 | action=CHECK | wr=24.7%
+2026-12-10 11:43:07 | P=3♣,9♦ | B=5♥,A♦,8♦ | opp=1 | pot=41 | call=check | p_stack=- | opp_stacks=1065,394 | spr=26.0 | conf=1.00 | action=CHECK | wr=26.0%
+2026-12-10 11:43:07 | P=3♣,9♦ | B=5♥,A♦,8♦,7♦ | opp=1 | pot=41 | call=check | p_stack=- | opp_stacks=1065,394 | spr=26.0 | conf=1.00 | action=CHECK | wr=31.2%
+2026-12-10 11:43:10 | P=3♣,9♦ | B=5♥,A♦,8♦,7♦,9♥ | opp=1 | pot=41 | call=check | p_stack=- | opp_stacks=1065,394 | spr=26.0 | conf=0.98 | action=CHECK | wr=53.6%
+2026-12-10 11:43:13 | P=3♣,9♦ | B=5♥,A♦,8♦,7♦,9♥ | opp=1 | pot=- | call=check | p_stack=- | opp_stacks=1106,394 | spr=- | conf=0.98 | action=CHECK | wr=53.6%
+2026-12-10 11:47:52 | D=8 | P=5,K | conf=1.00 | action=HIT | stand=-0.511 hit=-0.417 double=-0.842
+2026-12-10 11:48:00 | D=8 | P=5,K | conf=1.00 | action=HIT | stand=-0.511 hit=-0.417 double=-0.842
+2026-12-10 11:48:07 | D=8,6 | P=5,K | conf=1.00 | action=HIT | stand=-0.511 hit=-0.417 double=-0.842
+2026-12-10 11:48:09 | D=8,6,8 | P=5,K | conf=1.00 | action=HIT | stand=-0.511 hit=-0.417 double=-0.842
+2026-12-10 11:48:11 | D=8,6,8 | P=5,K | conf=1.00 | action=HIT | stand=-0.511 hit=-0.417 double=-0.842
+2026-12-10 11:48:14 | D=K | P=7,K | conf=0.99 | action=STAND | stand=-0.464 hit=-0.611 double=-1.221
+2026-12-10 11:48:16 | D=K,Q | P=7,K | conf=1.00 | action=STAND | stand=-0.464 hit=-0.611 double=-1.221
+2026-12-10 11:48:20 | D=9 | P=A,5 | conf=0.95 | action=HIT | stand=-0.543 hit=-0.149 double=-0.456
+2026-12-10 11:48:29 | D=9 | P=A,5,Q | conf=1.00 | action=HIT | stand=-0.543 hit=-0.509
+2026-12-10 11:48:34 | D=9 | P=A,5,Q,3 | conf=1.00 | action=STAND | stand=+0.288 hit=-0.716
+2026-12-10 11:48:35 | D=9,10 | P=A,5,Q,3 | conf=0.99 | action=STAND | stand=+0.288 hit=-0.716
+2026-12-10 11:48:41 | D=10 | P=7,4 | conf=1.00 | action=HIT | stand=-0.576 hit=+0.060 double=+0.059
+2026-12-10 11:48:46 | D=10,2 | P=7,4 | conf=1.00 | action=HIT | stand=-0.576 hit=+0.060 double=+0.059
+2026-12-10 11:48:46 | D=10 | P=7,4 | conf=1.00 | action=HIT | stand=-0.576 hit=+0.060 double=+0.059
+2026-12-10 11:48:47 | D=10,2 | P=7,4,10 | conf=1.00 | action=STAND | stand=+0.889 hit=-1.000
+2026-12-10 11:48:48 | D=10,2,J | P=7,4,10 | conf=0.99 | action=STAND | stand=+0.889 hit=-1.000
+2026-12-10 11:48:48 | D=10,2,J | P=7,10 | conf=1.00 | action=STAND | stand=-0.464 hit=-0.611 double=-1.221
+2026-12-10 11:48:50 | D=10,2,J | P=7,4,10 | conf=1.00 | action=STAND | stand=+0.889 hit=-1.000
+2026-12-10 11:48:59 | D=Q | P=2,9 | conf=0.99 | action=HIT | stand=-0.576 hit=+0.060 double=+0.059
+2026-12-10 11:49:02 | D=Q | P=2,9,7 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669
+2026-12-10 11:49:05 | D=Q,8 | P=2,9,7 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669
+2026-12-10 11:49:10 | D=A | P=5,4 | conf=1.00 | action=HIT | stand=-0.769 hit=-0.334 double=-0.915
+2026-12-10 11:49:25 | D=A | P=5,4,8 | conf=1.00 | action=STAND | stand=-0.639 hit=-0.670
+2026-12-10 11:49:28 | D=A,3 | P=5,4,8 | conf=1.00 | action=STAND | stand=-0.639 hit=-0.670
+2026-12-10 11:49:29 | D=3 | P=5,4,8 | conf=1.00 | action=STAND | stand=-0.117 hit=-0.532
+2026-12-10 11:49:29 | D=A,3,4 | P=5,4,8 | conf=1.00 | action=STAND | stand=-0.639 hit=-0.670
+2026-12-10 11:49:35 | D=6 | P=A,K | conf=1.00 | action=STAND | stand=+0.903 hit=+0.334 double=+0.667
+2026-12-10 11:49:35 | D=6,Q | P=A,K | conf=1.00 | action=STAND | stand=+0.903 hit=+0.334 double=+0.667
+2026-12-10 11:49:38 | D=6,Q | P=A,K | conf=1.00 | action=STAND | stand=+0.903 hit=+0.334 double=+0.667
+2026-12-10 11:53:36 | D=6 | P=4,A | conf=1.00 | action=DOUBLE | stand=-0.154 hit=+0.118 double=+0.180
+2026-12-10 11:53:42 | D=6 | P=4,A | conf=1.00 | action=DOUBLE | stand=-0.154 hit=+0.118 double=+0.180
+2026-12-10 11:53:43 | D=6,6 | P=4,A | conf=1.00 | action=DOUBLE | stand=-0.154 hit=+0.118 double=+0.180
+2026-12-10 11:53:44 | D=6 | P=4,A | conf=1.00 | action=DOUBLE | stand=-0.154 hit=+0.118 double=+0.180
+2026-12-10 11:53:44 | D=6,6 | P=4,A,8 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.236
+2026-12-10 11:53:45 | D=6,6,5 | P=4,A,8 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.236
+2026-12-10 11:53:48 | D=6,6,5 | P=4,A,8 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.236
+2026-12-10 11:53:51 | D=10 | P=8,10 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338
+2026-12-10 11:53:53 | D=10,2 | P=8,10 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338
+2026-12-10 11:53:55 | D=10,2,9 | P=8,10 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338
+2026-12-10 11:53:59 | D=K | P=8,Q | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338
+2026-12-10 11:54:02 | D=K,4 | P=8,Q | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338
+2026-12-10 11:54:03 | D=K,4,4 | P=8,Q | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338
+2026-12-10 11:54:06 | D=K,4,4 | P=8,Q | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338
+2026-12-10 11:54:08 | D=4 | P=9,6 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.396 double=-0.791
+2026-12-10 11:54:12 | D=4,A | P=9,6 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.396 double=-0.791
+2026-12-10 11:54:13 | D=4,A,2 | P=9,6 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.396 double=-0.791
+2026-12-10 11:54:18 | D=2 | P=8,2 | conf=1.00 | action=DOUBLE | stand=-0.293 hit=+0.182 double=+0.359
+2026-12-10 11:54:22 | D=2 | P=8,2,K | conf=1.00 | action=STAND | stand=+0.640 hit=-0.855
+2026-12-10 11:54:22 | D=2,J | P=8,2,K | conf=0.92 | action=STAND | stand=+0.640 hit=-0.855
+2026-12-10 11:54:23 | D=2,J,9 | P=8,2,K | conf=0.99 | action=STAND | stand=+0.640 hit=-0.855
+2026-12-10 11:54:23 | D=2,9 | P=8,2,K | conf=1.00 | action=STAND | stand=+0.640 hit=-0.855
+2026-12-10 11:54:25 | D=2,9 | P=8,K | conf=0.98 | action=STAND | stand=+0.122 hit=-0.622 double=-1.245
+2026-12-10 11:54:26 | D=2,9 | P=8,2,K | conf=1.00 | action=STAND | stand=+0.640 hit=-0.855
+2026-12-10 11:54:30 | D=4 | P=10,4 | conf=0.94 | action=STAND | stand=-0.211 hit=-0.335 double=-0.670
+2026-12-10 11:54:32 | D=4,5 | P=10,4 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.335 double=-0.670
+2026-12-10 11:54:34 | D=4,5,J | P=10,4 | conf=0.99 | action=STAND | stand=-0.211 hit=-0.335 double=-0.670
+2026-12-10 11:54:38 | D=4 | P=3,Q | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
+2026-12-10 11:54:42 | D=4,10 | P=3,Q | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
+2026-12-10 11:54:43 | D=4,10,Q | P=3,Q | conf=0.98 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
+2026-12-10 11:54:46 | D=4,10,Q | P=3,Q | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
+2026-12-10 11:54:52 | D=4 | P=9,4 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
+2026-12-10 11:54:55 | D=4,10 | P=9,4 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
+2026-12-10 11:54:56 | D=4,10,4 | P=9,4 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
+2026-12-10 11:54:59 | D=4,10,4 | P=9,4 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274 double=-0.548
+2026-12-10 11:55:02 | D=3 | P=A,10 | conf=1.00 | action=STAND | stand=+0.885 hit=+0.260 double=+0.518
+2026-12-10 11:55:03 | D=3,9 | P=A,10 | conf=1.00 | action=STAND | stand=+0.885 hit=+0.260 double=+0.518
+2026-12-10 11:55:05 | D=3,9 | P=A,10 | conf=1.00 | action=STAND | stand=+0.885 hit=+0.260 double=+0.518
+2026-12-10 11:55:08 | D=4 | P=3,3 | conf=0.99 | action=SPLIT | stand=-0.211 hit=-0.073 double=-0.402 split=+0.015
+2026-12-10 11:55:14 | D=4 | P=3,5,3 | conf=1.00 | action=HIT | stand=-0.211 hit=+0.283
+2026-12-10 11:55:14 | D=4 | P=3,5,3,A | conf=1.00 | action=STAND | stand=-0.211 hit=-0.214
+2026-12-10 11:55:20 | D=4 | P=3,5,4,3,A | conf=1.00 | action=STAND | stand=-0.211 hit=-0.456
+2026-12-10 11:55:22 | D=4 | P=5,4,3,A | conf=1.00 | action=STAND | stand=-0.211 hit=-0.274
+2026-12-10 11:55:26 | D=4 | P=4,Q,3,A | conf=1.00 | action=STAND | stand=+0.176 hit=-0.617
+2026-12-10 11:55:34 | D=4,5,7,6 | P=4,A | conf=1.00 | action=HIT | stand=-0.211 hit=+0.059 double=+0.058
+2026-12-10 11:55:34 | D=4,5,7,6 | P=4,A,J | conf=0.99 | action=STAND | stand=-0.211 hit=-0.396
+2026-12-10 11:55:41 | D=6 | P=4,6 | conf=1.00 | action=DOUBLE | stand=-0.154 hit=+0.288 double=+0.576
+2026-12-10 11:55:45 | D=6,7 | P=4,6,8 | conf=1.00 | action=STAND | stand=+0.283 hit=-0.607
+2026-12-10 11:55:46 | D=6,7,Q | P=4,6,8 | conf=1.00 | action=STAND | stand=+0.283 hit=-0.607
+2026-12-10 11:55:48 | D=6,7,Q | P=4,6,8 | conf=0.97 | action=STAND | stand=+0.283 hit=-0.607
+2026-12-10 11:55:52 | D=6 | P=2,K | conf=0.98 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:55:55 | D=6,7 | P=2,K | conf=1.00 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:55:57 | D=6,7,3 | P=2,K | conf=1.00 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:55:57 | D=6,7,3,A | P=2,K | conf=1.00 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:56:02 | D=6 | P=5,7 | conf=0.81 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:56:07 | D=6,Q | P=5,7 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:56:08 | D=6 | P=5,7 | conf=0.99 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:56:08 | D=6,Q | P=5,7 | conf=0.99 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:56:09 | D=6,Q,2 | P=5,7 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
+2026-12-10 11:56:12 | D=10 | P=K,3 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.462 double=-0.943
+2026-12-10 11:56:15 | D=10,5 | P=K,3 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.462 double=-0.943
+2026-12-10 11:56:15 | D=10 | P=K,3 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.462 double=-0.943
+2026-12-10 11:56:21 | D=A | P=Q,7 | conf=1.00 | action=STAND | stand=-0.639 hit=-0.670 double=-1.340
+2026-12-10 11:56:29 | D=A,8 | P=Q,7 | conf=1.00 | action=STAND | stand=-0.639 hit=-0.670 double=-1.340
+2026-12-10 11:56:32 | D=A,8 | P=Q,7 | conf=1.00 | action=STAND | stand=-0.639 hit=-0.670 double=-1.340
+2026-12-10 12:00:29 | D=9 | P=7,J | conf=0.99 | action=STAND | stand=-0.423 hit=-0.554 double=-1.107
+2026-12-10 12:00:35 | D=9 | P=7,J | conf=0.97 | action=STAND | stand=-0.423 hit=-0.554 double=-1.107
+2026-12-10 12:00:38 | D=9,J | P=7,J | conf=0.93 | action=STAND | stand=-0.423 hit=-0.554 double=-1.107
+2026-12-10 12:00:39 | D=9,J | P=7,10 | conf=0.99 | action=STAND | stand=-0.423 hit=-0.554 double=-1.107
+2026-12-10 12:00:42 | D=5 | P=7,A | conf=1.00 | action=DOUBLE | stand=+0.200 hit=+0.148 double=+0.295
+2026-12-10 12:00:45 | D=5,8 | P=7,A | conf=1.00 | action=DOUBLE | stand=+0.200 hit=+0.148 double=+0.295
+2026-12-10 12:00:46 | D=5 | P=7,A | conf=0.99 | action=DOUBLE | stand=+0.200 hit=+0.148 double=+0.295
+2026-12-10 12:00:46 | D=5,8 | P=7,A,9 | conf=1.00 | action=STAND | stand=-0.045 hit=-0.523
+2026-12-10 12:00:48 | D=5,8,10 | P=7,A,9 | conf=1.00 | action=STAND | stand=-0.045 hit=-0.523
+2026-12-10 12:00:50 | D=5,8,10 | P=7,A,9 | conf=1.00 | action=STAND | stand=-0.045 hit=-0.523
+2026-12-10 12:00:53 | D=5 | P=4,8 | conf=0.91 | action=STAND | stand=-0.167 hit=-0.193 double=-0.387
+2026-12-10 12:00:58 | D=5,9 | P=4,8 | conf=1.00 | action=STAND | stand=-0.167 hit=-0.193 double=-0.387
+2026-12-10 12:01:00 | D=5,9,7 | P=4,8 | conf=1.00 | action=STAND | stand=-0.167 hit=-0.193 double=-0.387
+2026-12-10 12:01:04 | D=4 | P=9,10 | conf=1.00 | action=STAND | stand=+0.423 hit=-0.727 double=-1.454
+2026-12-10 12:01:08 | D=4,Q | P=9,10 | conf=1.00 | action=STAND | stand=+0.423 hit=-0.727 double=-1.454
+2026-12-10 12:01:09 | D=4,Q,9 | P=9,10 | conf=1.00 | action=STAND | stand=+0.423 hit=-0.727 double=-1.454
+2026-12-10 12:01:13 | D=J | P=9,9 | conf=0.99 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338 split=-0.427
+2026-12-10 12:01:19 | D=K | P=9,9 | conf=0.99 | action=STAND | stand=-0.242 hit=-0.669 double=-1.338 split=-0.427
+2026-12-10 12:01:23 | D=5 | P=K,7 | conf=1.00 | action=STAND | stand=-0.045 hit=-0.523 double=-1.046
+2026-12-10 12:01:29 | D=5,9 | P=K,7 | conf=1.00 | action=STAND | stand=-0.045 hit=-0.523 double=-1.046
+2026-12-10 12:01:33 | D=Q | P=J,K | conf=0.99 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
+2026-12-10 12:01:41 | D=10 | P=5,6 | conf=1.00 | action=HIT | stand=-0.576 hit=+0.060 double=+0.059
+2026-12-10 12:01:44 | D=10 | P=5,6,3 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.500
+2026-12-10 12:01:48 | D=10 | P=5,6,3,4 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669
+2026-12-10 12:01:51 | D=10,4 | P=5,6,3,4 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669
+2026-12-10 12:01:52 | D=10,4,6 | P=5,6,3,4 | conf=1.00 | action=STAND | stand=-0.242 hit=-0.669
+2026-12-10 12:01:56 | D=10 | P=K,K | conf=1.00 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
+2026-12-10 12:01:59 | D=10,8 | P=K,K | conf=1.00 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
+2026-12-10 12:02:02 | D=10,8 | P=K,K | conf=1.00 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
+2026-12-10 12:02:37 | D=9 | P=A,6 | conf=0.95 | action=HIT | stand=-0.423 hit=-0.150 double=-0.401
+2026-12-10 12:02:40 | D=9 | P=A,6,J | conf=0.97 | action=STAND | stand=-0.423 hit=-0.554
+2026-12-10 12:02:43 | D=9,8 | P=A,6,J | conf=1.00 | action=STAND | stand=-0.423 hit=-0.554
+2026-12-10 12:02:46 | D=9,8 | P=A,10 | conf=1.00 | action=STAND | stand=+0.939 hit=+0.158 double=+0.228
+2026-12-10 12:02:46 | D=9,8 | P=A,6,J | conf=0.99 | action=STAND | stand=-0.423 hit=-0.554
+2026-12-10 12:58:20 | D=9,8 | P=A,6,J | conf=0.99 | action=STAND | stand=-0.423 hit=-0.554
+2026-12-10 12:59:11 | P=6♦,7♣ | B=- | opp=2 | pot=84 | call=44 | p_stack=490 | opp_stacks=480,446,20,54 | spr=5.7 | conf=0.99 | action=FOLD | wr=30.4%
+2026-12-10 12:59:29 | P=6♦,7♣ | B=- | opp=2 | pot=84 | call=44 | p_stack=490 | opp_stacks=480,446,20,54 | spr=5.7 | conf=1.00 | action=FOLD | wr=30.4%
+2026-12-10 12:59:51 | P=A♠,8♠ | B=- | opp=2 | pot=30 | call=20 | p_stack=490 | opp_stacks=369,611,10,20 | spr=16.3 | conf=1.00 | action=FOLD | wr=43.5%
+2026-12-10 13:00:03 | P=Q♠,J♣ | B=- | opp=2 | pot=30 | call=check | p_stack=470 | opp_stacks=369,631,10 | spr=15.7 | conf=0.98 | action=CHECK | wr=42.3%
+2026-12-10 13:00:03 | P=Q♠,J♣ | B=- | opp=1 | pot=30 | call=check | p_stack=470 | opp_stacks=369,631,10 | spr=15.7 | conf=0.98 | action=CHECK | wr=58.8%
+2026-12-10 13:00:04 | P=Q♠,J♣ | B=- | opp=1 | pot=30 | call=check | p_stack=500 | opp_stacks=369,631,10 | spr=16.7 | conf=0.98 | action=CHECK | wr=58.8%
+2026-12-10 13:00:09 | P=10♥,K♣ | B=- | opp=2 | pot=30 | call=check | p_stack=490 | opp_stacks=349,631,20 | spr=16.3 | conf=0.99 | action=CHECK | wr=41.7%
+2026-12-10 13:00:10 | P=10♥,K♣ | B=- | opp=2 | pot=30 | call=10 | p_stack=490 | opp_stacks=349,631,20 | spr=16.3 | conf=0.99 | action=FOLD | wr=41.7%
+2026-12-10 13:00:20 | P=7♦,7♥ | B=- | opp=2 | pot=30 | call=20 | p_stack=490 | opp_stacks=369,611,10,20 | spr=16.3 | conf=1.00 | action=FOLD | wr=46.6%
+2026-12-10 13:00:28 | P=7♦,7♥ | B=- | opp=2 | pot=30 | call=check | p_stack=470 | opp_stacks=369,611,10,20 | spr=15.7 | conf=1.00 | action=CHECK | wr=46.6%
+2026-12-10 13:00:31 | P=7♦,7♥ | B=- | opp=2 | pot=60 | call=check | p_stack=470 | opp_stacks=369,611,10,20 | spr=7.8 | conf=1.00 | action=CHECK | wr=46.6%
+2026-12-10 13:00:32 | P=7♦,7♥ | B=- | opp=2 | pot=60 | call=check | p_stack=470 | opp_stacks=359,611 | spr=7.8 | conf=1.00 | action=CHECK | wr=46.6%
+2026-12-10 13:00:32 | P=7♦,7♥ | B=J♥,10♠,3♥ | opp=2 | pot=60 | call=check | p_stack=470 | opp_stacks=359,611 | spr=7.8 | conf=0.99 | action=CHECK | wr=37.9%
+2026-12-10 13:00:39 | P=7♦,7♥ | B=J♥,10♠,3♥,7♠ | opp=2 | pot=60 | call=check | p_stack=470 | opp_stacks=359,611 | spr=7.8 | conf=0.99 | action=RAISE | wr=85.7%
+2026-12-10 13:00:40 | P=7♦,7♥ | B=J♥,10♠,3♥,7♠ | opp=2 | pot=60 | call=check | p_stack=470 | opp_stacks=329,611,30 | spr=7.8 | conf=0.99 | action=RAISE | wr=85.7%
+2026-12-10 13:00:43 | P=7♦,7♥ | B=J♥,10♠,3♥,7♠ | opp=1 | pot=60 | call=30 | p_stack=470 | opp_stacks=329,611,30 | spr=7.8 | conf=0.99 | action=ALL-IN | wr=92.6%
+2026-12-10 13:00:52 | P=7♦,7♥ | B=J♥,10♠,3♥,7♠ | opp=1 | pot=560 | call=check | p_stack=- | opp_stacks=329,611,30 | spr=1.1 | conf=0.99 | action=ALL-IN | wr=92.6%
+2026-12-10 13:00:54 | P=7♦,7♥ | B=J♥,10♠,3♥,7♠ | opp=1 | pot=889 | call=check | p_stack=- | opp_stacks=611 | spr=0.7 | conf=0.99 | action=ALL-IN | wr=92.6%
+2026-12-10 13:00:54 | P=7♦,7♥ | B=J♥,10♠,3♥,7♠,8♦ | opp=1 | pot=889 | call=check | p_stack=- | opp_stacks=611 | spr=0.7 | conf=1.00 | action=ALL-IN | wr=81.7%
+2026-12-10 13:00:56 | P=7♦,7♥ | B=J♥,10♠,3♥,7♠,8♦ | opp=1 | pot=889 | call=check | p_stack=889 | opp_stacks=611 | spr=0.7 | conf=1.00 | action=ALL-IN | wr=81.7%
+2026-12-10 13:00:57 | P=7♦,7♥ | B=J♥,10♠,7♠ | opp=1 | pot=889 | call=check | p_stack=889 | opp_stacks=611,10 | spr=0.7 | conf=0.99 | action=ALL-IN | wr=86.8%
+2026-12-10 13:01:02 | P=5♦,4♣ | B=- | opp=1 | pot=45 | call=check | p_stack=859 | opp_stacks=596,15 | spr=13.2 | conf=1.00 | action=CHECK | wr=38.4%
+2026-12-10 13:01:09 | P=5♦,4♣ | B=- | opp=1 | pot=60 | call=check | p_stack=859 | opp_stacks=596,15 | spr=9.9 | conf=1.00 | action=CHECK | wr=38.4%
+2026-12-10 13:01:10 | P=5♦,4♣ | B=4♥,7♦,A♥ | opp=1 | pot=60 | call=check | p_stack=859 | opp_stacks=581 | spr=9.7 | conf=0.99 | action=CHECK | wr=56.0%
+2026-12-10 13:01:18 | P=5♦,4♣ | B=4♥,7♦,A♥ | opp=1 | pot=103 | call=43 | p_stack=859 | opp_stacks=581 | spr=5.6 | conf=0.99 | action=CALL | wr=56.0%
+2026-12-10 13:01:22 | P=5♦,4♣ | B=4♥,7♦,A♥ | opp=1 | pot=103 | call=check | p_stack=816 | opp_stacks=581 | spr=5.6 | conf=0.99 | action=CHECK | wr=56.0%
+2026-12-10 13:01:23 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦ | opp=1 | pot=103 | call=check | p_stack=816 | opp_stacks=581 | spr=5.6 | conf=0.99 | action=CHECK | wr=53.4%
+2026-12-10 13:01:29 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦ | opp=1 | pot=103 | call=check | p_stack=816 | opp_stacks=538 | spr=5.2 | conf=0.99 | action=CHECK | wr=53.4%
+2026-12-10 13:01:31 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦ | opp=1 | pot=103 | call=102 | p_stack=816 | opp_stacks=538 | spr=5.2 | conf=0.99 | action=FOLD | wr=53.4%
+2026-12-10 13:01:32 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦ | opp=1 | pot=103 | call=102 | p_stack=714 | opp_stacks=538 | spr=5.2 | conf=1.00 | action=FOLD | wr=53.4%
+2026-12-10 13:01:33 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦,9♠ | opp=1 | pot=103 | call=102 | p_stack=714 | opp_stacks=538 | spr=5.2 | conf=1.00 | action=FOLD | wr=59.1%
+2026-12-10 13:01:33 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦,9♣ | opp=1 | pot=103 | call=102 | p_stack=714 | opp_stacks=538 | spr=5.2 | conf=0.98 | action=FOLD | wr=59.2%
+2026-12-10 13:01:39 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦,9♣ | opp=1 | pot=103 | call=check | p_stack=714 | opp_stacks=538 | spr=5.2 | conf=0.98 | action=CHECK | wr=59.2%
+2026-12-10 13:01:42 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦,9♣ | opp=1 | pot=103 | call=214 | p_stack=714 | opp_stacks=538 | spr=5.2 | conf=0.98 | action=FOLD | wr=59.2%
+2026-12-10 13:01:44 | P=5♦,4♣ | B=4♥,7♦,A♥,9♦,9♣ | opp=1 | pot=103 | call=214 | p_stack=714 | opp_stacks=222,214 | spr=2.2 | conf=0.98 | action=FOLD | wr=59.2%
+2026-12-10 13:01:55 | P=8♣,4♥ | B=- | opp=1 | pot=45 | call=15 | p_stack=699 | opp_stacks=756,30 | spr=15.5 | conf=1.00 | action=FOLD | wr=40.5%
+2026-12-10 13:02:05 | P=5♥,J♦ | B=- | opp=1 | pot=45 | call=check | p_stack=669 | opp_stacks=801 | spr=14.9 | conf=0.99 | action=CHECK | wr=46.8%
+2026-12-10 13:02:11 | P=5♥,J♦ | B=9♣ | opp=1 | pot=45 | call=check | p_stack=669 | opp_stacks=771 | spr=14.9 | conf=1.00 | action=CHECK | wr=40.9%
+2026-12-10 13:02:11 | P=5♥,J♦ | B=9♠,6♣,2♠ | opp=1 | pot=45 | call=check | p_stack=669 | opp_stacks=771 | spr=14.9 | conf=1.00 | action=CHECK | wr=30.1%
+2026-12-10 13:02:29 | P=5♥,J♦ | B=9♠,6♣,2♠ | opp=1 | pot=60 | call=check | p_stack=669 | opp_stacks=771 | spr=11.2 | conf=0.99 | action=CHECK | wr=30.1%
+2026-12-10 13:02:34 | P=5♥,J♦ | B=9♣,6♠,2♣,J♣ | opp=1 | pot=60 | call=check | p_stack=669 | opp_stacks=771 | spr=11.2 | conf=0.97 | action=CHECK | wr=70.8%
+2026-12-10 13:02:49 | P=5♥,J♦ | B=9♣,6♠,2♣,J♣,8♣ | opp=1 | pot=60 | call=check | p_stack=669 | opp_stacks=771 | spr=11.2 | conf=0.98 | action=CHECK | wr=47.9%
+2026-12-10 13:02:54 | P=5♥,J♦ | B=9♣,6♠,2♣,J♣,8♣ | opp=1 | pot=60 | call=check | p_stack=669 | opp_stacks=831 | spr=11.2 | conf=0.98 | action=CHECK | wr=47.9%
+2026-12-10 13:03:02 | P=A♥,3♣ | B=- | opp=1 | pot=45 | call=15 | p_stack=654 | opp_stacks=801,30 | spr=14.5 | conf=1.00 | action=CALL | wr=57.2%
+2026-12-10 13:03:09 | P=A♥,3♣ | B=- | opp=1 | pot=45 | call=15 | p_stack=654 | opp_stacks=801,30 | spr=14.5 | conf=1.00 | action=CALL | wr=57.2%
+2026-12-10 13:03:15 | P=A♥,3♣ | B=- | opp=1 | pot=45 | call=check | p_stack=639 | opp_stacks=801,30 | spr=14.2 | conf=1.00 | action=CHECK | wr=57.2%
+2026-12-10 13:03:16 | P=A♥,3♣ | B=6♦,4♦,6♠ | opp=1 | pot=45 | call=check | p_stack=639 | opp_stacks=801 | spr=14.2 | conf=0.92 | action=CHECK | wr=51.6%
+2026-12-10 13:03:22 | P=A♥,3♣ | B=6♦,4♦,6♥,6♣ | opp=1 | pot=45 | call=check | p_stack=639 | opp_stacks=801 | spr=14.2 | conf=0.99 | action=CHECK | wr=59.8%
+2026-12-10 13:03:29 | P=A♥,3♣ | B=6♦,4♦,6♥,6♣,10♣ | opp=1 | pot=45 | call=check | p_stack=639 | opp_stacks=801 | spr=14.2 | conf=0.99 | action=CHECK | wr=57.6%
+2026-12-10 13:03:37 | P=A♥,3♣ | B=6♦,4♦,6♥,6♣,10♣ | opp=1 | pot=60 | call=check | p_stack=699 | opp_stacks=801 | spr=11.7 | conf=1.00 | action=CHECK | wr=57.6%
+2026-12-10 13:03:45 | P=9♣,5♠ | B=- | opp=1 | pot=45 | call=check | p_stack=669 | opp_stacks=786,15 | spr=14.9 | conf=1.00 | action=CHECK | wr=42.8%
+2026-12-10 13:03:47 | P=9♣,5♠ | B=- | opp=1 | pot=100 | call=40 | p_stack=669 | opp_stacks=786,15 | spr=6.7 | conf=1.00 | action=FOLD | wr=42.8%
+2026-12-10 13:04:10 | P=8♦,10♥ | B=- | opp=1 | pot=75 | call=25 | p_stack=644 | opp_stacks=786,15 | spr=8.6 | conf=1.00 | action=CALL | wr=51.0%
+2026-12-10 13:04:18 | P=8♦,10♥ | B=- | opp=1 | pot=100 | call=25 | p_stack=619 | opp_stacks=786,15 | spr=6.2 | conf=1.00 | action=CALL | wr=51.0%
+2026-12-10 13:04:21 | P=8♦,10♥ | B=A♥,K♦ | opp=1 | pot=100 | call=25 | p_stack=619 | opp_stacks=781 | spr=6.2 | conf=0.92 | action=CALL | wr=41.8%
+2026-12-10 13:04:22 | P=8♦,10♥ | B=A♥,K♥,A♠ | opp=1 | pot=100 | call=25 | p_stack=619 | opp_stacks=781 | spr=6.2 | conf=1.00 | action=CALL | wr=43.2%
+2026-12-10 13:04:23 | P=8♦,10♥ | B=A♥,K♥,A♠ | opp=1 | pot=100 | call=53 | p_stack=619 | opp_stacks=781 | spr=6.2 | conf=1.00 | action=FOLD | wr=43.2%
+2026-12-10 13:04:31 | P=8♦,10♥ | B=A♥,K♥,A♠,9♥ | opp=1 | pot=100 | call=53 | p_stack=566 | opp_stacks=781 | spr=5.7 | conf=1.00 | action=FOLD | wr=44.0%
+2026-12-10 13:04:34 | P=8♦,10♥ | B=A♥,K♥,A♠,9♥ | opp=1 | pot=100 | call=111 | p_stack=566 | opp_stacks=617,111 | spr=5.7 | conf=1.00 | action=FOLD | wr=44.0%
+2026-12-10 13:04:35 | P=8♦,10♥ | B=A♥,K♥,A♠,9♥,Q♥ | opp=1 | pot=100 | call=check | p_stack=455 | opp_stacks=617 | spr=4.5 | conf=0.99 | action=ALL-IN | wr=92.8%
+2026-12-10 13:04:42 | P=8♦,10♥ | B=A♥,K♥,A♠,9♥,Q♥ | opp=1 | pot=100 | call=check | p_stack=- | opp_stacks=617 | spr=6.2 | conf=0.99 | action=ALL-IN | wr=92.8%
+2026-12-10 13:04:44 | P=8♦,10♥ | B=A♥,K♥,A♠,9♥,Q♥ | opp=1 | pot=1338 | call=check | p_stack=1338 | opp_stacks=162,455 | spr=0.3 | conf=0.99 | action=ALL-IN | wr=92.8%
+2026-12-10 13:04:50 | P=7♦,9♥ | B=- | opp=1 | pot=75 | call=check | p_stack=1288 | opp_stacks=137,25 | spr=1.8 | conf=1.00 | action=CHECK | wr=46.2%
+2026-12-10 13:04:52 | P=7♦,9♥ | B=- | opp=1 | pot=5 | call=check | p_stack=1363 | opp_stacks=137,25 | spr=27.4 | conf=1.00 | action=CHECK | wr=46.2%
+2026-12-10 13:04:52 | P=7♦,9♥ | B=- | opp=1 | pot=75 | call=check | p_stack=1363 | opp_stacks=137,25 | spr=1.8 | conf=1.00 | action=CHECK | wr=46.2%
+2026-12-10 13:04:58 | P=5♠,Q♥ | B=- | opp=1 | pot=75 | call=25 | p_stack=1338 | opp_stacks=137,25 | spr=1.8 | conf=0.99 | action=CALL | wr=51.7%
+2026-12-10 13:05:12 | P=5♠,Q♥ | B=- | opp=1 | pot=100 | call=check | p_stack=1313 | opp_stacks=137,25 | spr=1.4 | conf=0.99 | action=CHECK | wr=51.7%
+2026-12-10 13:05:13 | P=5♠,Q♥ | B=5♦ | opp=1 | pot=100 | call=check | p_stack=1313 | opp_stacks=87 | spr=0.9 | conf=1.00 | action=CHECK | wr=66.7%
+2026-12-10 13:05:14 | P=5♠,Q♥ | B=5♦,4♣,9♥ | opp=1 | pot=100 | call=check | p_stack=1313 | opp_stacks=87 | spr=0.9 | conf=1.00 | action=CHECK | wr=65.9%
+2026-12-10 13:05:15 | P=5♠,Q♥ | B=5♦,4♣,9♥ | opp=1 | pot=100 | call=58 | p_stack=1313 | opp_stacks=87 | spr=0.9 | conf=1.00 | action=CALL | wr=65.9%
+2026-12-10 13:05:26 | P=5♠,Q♥ | B=5♦,4♣,9♥ | opp=1 | pot=158 | call=58 | p_stack=1313 | opp_stacks=29,58 | spr=0.4 | conf=1.00 | action=CALL | wr=65.9%
+2026-12-10 13:05:28 | P=5♠,Q♥ | B=5♦,4♣,9♥,6♣ | opp=1 | pot=158 | call=check | p_stack=1255 | opp_stacks=29 | spr=0.2 | conf=0.95 | action=CHECK | wr=53.9%
+2026-12-10 13:05:29 | P=5♠,Q♥ | B=5♦,4♣,9♥,6♣ | opp=1 | pot=158 | call=29 | p_stack=1255 | opp_stacks=29 | spr=0.2 | conf=0.95 | action=CALL | wr=53.9%
+2026-12-10 13:05:33 | P=5♠,Q♥ | B=5♦,4♣,9♥,6♣,J♣ | opp=1 | pot=158 | call=check | p_stack=1226 | opp_stacks=- | spr=7.8 | conf=0.98 | action=CHECK | wr=47.6%
+2026-12-10 13:05:35 | P=5♠,Q♥ | B=5♦,4♣,9♥,6♣,J♣ | opp=1 | pot=274 | call=check | p_stack=1500 | opp_stacks=- | spr=5.5 | conf=0.98 | action=CHECK | wr=47.6%
+2026-12-10 13:05:36 | P=5♦,Q♥ | B=5♠,9♥,J♣ | opp=1 | pot=274 | call=check | p_stack=1500 | opp_stacks=- | spr=5.5 | conf=1.00 | action=CHECK | wr=61.6%
+2026-12-10 13:05:43 | P=5♠,Q♥ | B=5♦,9♥,J♣ | opp=1 | pot=274 | call=check | p_stack=1500 | opp_stacks=- | spr=5.5 | conf=0.99 | action=CHECK | wr=63.1%
+2026-12-10 13:12:11 | P=J♥,7♠ | B=- | opp=1 | pot=30 | call=10 | p_stack=490 | opp_stacks=480,500,20 | spr=16.3 | conf=0.99 | action=CALL | wr=51.4%
+2026-12-10 13:12:17 | P=J♥,7♠ | B=- | opp=1 | pot=30 | call=check | p_stack=480 | opp_stacks=480,500,20 | spr=16.0 | conf=0.99 | action=CHECK | wr=51.4%
+2026-12-10 13:12:34 | P=J♥,7♠ | B=7♦,10♦,10♠ | opp=1 | pot=40 | call=check | p_stack=480 | opp_stacks=480,500 | spr=12.0 | conf=0.99 | action=CHECK | wr=71.1%
+2026-12-10 13:12:41 | P=J♥,7♠ | B=7♦,10♦,10♠,4♠ | opp=1 | pot=40 | call=check | p_stack=480 | opp_stacks=480,500 | spr=12.0 | conf=1.00 | action=CHECK | wr=74.3%
+2026-12-10 13:12:46 | P=J♥,7♠ | B=7♦,10♦,10♠,4♠ | opp=1 | pot=40 | call=check | p_stack=460 | opp_stacks=480,500 | spr=11.5 | conf=1.00 | action=CHECK | wr=74.3%
+2026-12-10 13:12:49 | P=J♥,7♠ | B=7♦,10♦,10♠,4♠ | opp=1 | pot=40 | call=check | p_stack=460 | opp_stacks=460,500,20 | spr=11.5 | conf=1.00 | action=CHECK | wr=74.3%
+2026-12-10 13:12:50 | P=J♥,7♠ | B=7♦,10♦,10♠,4♠,2♦ | opp=1 | pot=40 | call=check | p_stack=460 | opp_stacks=460,500,20 | spr=11.5 | conf=1.00 | action=CHECK | wr=79.0%
+2026-12-10 13:12:55 | P=J♥,7♠ | B=7♦,10♦,10♠,4♠,2♦ | opp=1 | pot=126 | call=46 | p_stack=460 | opp_stacks=414,500 | spr=3.6 | conf=1.00 | action=CALL | wr=79.0%
+2026-12-10 13:12:58 | P=J♥,7♠ | B=7♦,10♦,10♠,4♠,2♦ | opp=1 | pot=2 | call=46 | p_stack=586 | opp_stacks=414,500 | spr=250.0 | conf=1.00 | action=FOLD | wr=79.0%
+2026-12-10 13:12:59 | P=J♥,7♦ | B=7♣,10♦,10♠ | opp=1 | pot=2 | call=46 | p_stack=586 | opp_stacks=414,500 | spr=250.0 | conf=0.99 | action=FOLD | wr=71.4%
+2026-12-10 13:13:04 | P=5♣,4♠ | B=- | opp=2 | pot=30 | call=20 | p_stack=586 | opp_stacks=404,480,10,20 | spr=16.0 | conf=1.00 | action=FOLD | wr=24.7%
+2026-12-10 13:13:19 | P=4♥,9♠ | B=- | opp=3 | pot=30 | call=check | p_stack=566 | opp_stacks=404,500,10 | spr=16.7 | conf=1.00 | action=CHECK | wr=17.9%
+2026-12-10 13:13:19 | P=4♥,9♠ | B=- | opp=1 | pot=30 | call=check | p_stack=566 | opp_stacks=404,500,10 | spr=16.7 | conf=1.00 | action=CHECK | wr=41.3%
+2026-12-10 13:13:22 | P=4♥,9♠ | B=- | opp=1 | pot=- | call=check | p_stack=596 | opp_stacks=404,500 | spr=- | conf=1.00 | action=CHECK | wr=41.3%
+2026-12-10 13:13:28 | P=3♥,10♣ | B=- | opp=2 | pot=30 | call=check | p_stack=586 | opp_stacks=384,500,20 | spr=16.7 | conf=1.00 | action=CHECK | wr=24.1%
+2026-12-10 13:13:30 | P=3♥,10♣ | B=- | opp=2 | pot=30 | call=50 | p_stack=586 | opp_stacks=384,500,20 | spr=16.7 | conf=1.00 | action=FOLD | wr=24.1%
+2026-12-10 13:13:41 | P=2♣,8♥ | B=- | opp=2 | pot=30 | call=20 | p_stack=586 | opp_stacks=374,510,10,20 | spr=17.0 | conf=1.00 | action=FOLD | wr=22.7%
+2026-12-10 13:14:21 | P=A♠,9♦ | B=- | opp=3 | pot=45 | call=check | p_stack=556 | opp_stacks=768,131,15 | spr=12.4 | conf=1.00 | action=CHECK | wr=29.8%
+2026-12-10 13:14:21 | P=A♠,9♦ | B=- | opp=1 | pot=45 | call=check | p_stack=556 | opp_stacks=768,131,15 | spr=12.4 | conf=1.00 | action=CHECK | wr=58.4%
+2026-12-10 13:14:27 | P=A♠,9♦ | B=3♦ | opp=1 | pot=45 | call=check | p_stack=556 | opp_stacks=768,116 | spr=12.4 | conf=1.00 | action=CHECK | wr=61.4%
+2026-12-10 13:14:28 | P=A♠,9♦ | B=3♦,6♣,Q♠ | opp=1 | pot=45 | call=check | p_stack=556 | opp_stacks=768,116 | spr=12.4 | conf=0.98 | action=CHECK | wr=49.0%
+2026-12-10 13:14:29 | P=A♠,9♦ | B=3♦,6♣,Q♠ | opp=1 | pot=104 | call=44 | p_stack=556 | opp_stacks=768,116 | spr=5.3 | conf=0.98 | action=FOLD | wr=49.0%
+2026-12-10 13:14:40 | P=4♥,7♠ | B=- | opp=2 | pot=45 | call=check | p_stack=541 | opp_stacks=176,738,30 | spr=12.0 | conf=1.00 | action=CHECK | wr=26.6%
+2026-12-10 13:14:41 | P=4♥,7♠ | B=- | opp=1 | pot=45 | call=15 | p_stack=541 | opp_stacks=176,738,30 | spr=12.0 | conf=1.00 | action=FOLD | wr=39.5%
+2026-12-10 13:14:53 | P=8♣,A♠ | B=- | opp=2 | pot=45 | call=30 | p_stack=541 | opp_stacks=768,146,15,30 | spr=12.0 | conf=1.00 | action=FOLD | wr=42.7%
+2026-12-10 13:15:04 | P=8♣,A♠ | B=- | opp=2 | pot=45 | call=check | p_stack=511 | opp_stacks=768,146,30 | spr=11.4 | conf=1.00 | action=CHECK | wr=42.7%
+2026-12-10 13:15:05 | P=8♣,A♠ | B=- | opp=1 | pot=45 | call=check | p_stack=511 | opp_stacks=768,146,30 | spr=11.4 | conf=1.00 | action=CHECK | wr=61.6%
+2026-12-10 13:15:08 | P=8♣,A♠ | B=- | opp=1 | pot=45 | call=check | p_stack=511 | opp_stacks=768,146,300 | spr=11.4 | conf=1.00 | action=CHECK | wr=61.6%
+2026-12-10 13:15:09 | P=8♣,A♠ | B=4♥,6♠ | opp=1 | pot=45 | call=check | p_stack=511 | opp_stacks=768,146 | spr=11.4 | conf=1.00 | action=CHECK | wr=53.8%
+2026-12-10 13:15:09 | P=8♣,A♠ | B=4♥,6♠,10♥ | opp=1 | pot=45 | call=check | p_stack=511 | opp_stacks=768,146 | spr=11.4 | conf=1.00 | action=CHECK | wr=47.4%
+2026-12-10 13:15:16 | P=8♣,A♠ | B=4♥,6♠,10♥,3♣ | opp=1 | pot=45 | call=check | p_stack=511 | opp_stacks=768,146 | spr=11.4 | conf=1.00 | action=CHECK | wr=38.7%
+2026-12-10 13:15:19 | P=8♣,A♠ | B=4♥,6♠,10♥,3♣,2♣ | opp=1 | pot=45 | call=check | p_stack=511 | opp_stacks=768,146 | spr=11.4 | conf=1.00 | action=CHECK | wr=24.1%
+2026-12-10 13:15:22 | P=8♣,A♠ | B=4♥,6♠,10♥,3♣,2♣ | opp=1 | pot=117 | call=42 | p_stack=511 | opp_stacks=768,104,42 | spr=4.4 | conf=1.00 | action=FOLD | wr=24.1%
+2026-12-10 13:15:33 | P=7♦,A♣ | B=- | opp=3 | pot=45 | call=check | p_stack=481 | opp_stacks=768,206,15 | spr=10.7 | conf=1.00 | action=CHECK | wr=28.9%
+2026-12-10 13:15:34 | P=7♦,A♣ | B=- | opp=1 | pot=45 | call=check | p_stack=481 | opp_stacks=768,206,15 | spr=10.7 | conf=1.00 | action=CHECK | wr=58.5%
+2026-12-10 13:15:44 | P=7♦,A♣ | B=8♣ | opp=1 | pot=45 | call=check | p_stack=481 | opp_stacks=768,191 | spr=10.7 | conf=1.00 | action=CHECK | wr=57.0%
+2026-12-10 13:15:45 | P=7♦,A♣ | B=8♣,9♥,4♦ | opp=1 | pot=45 | call=check | p_stack=481 | opp_stacks=768,191 | spr=10.7 | conf=1.00 | action=CHECK | wr=46.0%
+2026-12-10 13:15:46 | P=7♦,A♣ | B=8♣,9♥,4♦ | opp=1 | pot=45 | call=31 | p_stack=481 | opp_stacks=768,191 | spr=10.7 | conf=1.00 | action=FOLD | wr=46.0%
+2026-12-10 13:15:57 | P=J♥,2♦ | B=- | opp=2 | pot=45 | call=check | p_stack=466 | opp_stacks=251,738,30 | spr=10.4 | conf=0.99 | action=CHECK | wr=27.1%
+2026-12-10 13:15:59 | P=J♥,2♦ | B=- | opp=1 | pot=45 | call=15 | p_stack=466 | opp_stacks=251,738,30 | spr=10.4 | conf=0.99 | action=CALL | wr=43.9%
+2026-12-10 13:16:02 | P=J♥,2♦ | B=- | opp=1 | pot=45 | call=check | p_stack=451 | opp_stacks=251,738,30 | spr=10.0 | conf=0.99 | action=CHECK | wr=43.9%
+2026-12-10 13:16:04 | P=J♥,2♦ | B=- | opp=1 | pot=45 | call=check | p_stack=451 | opp_stacks=738,251 | spr=10.0 | conf=0.99 | action=CHECK | wr=43.9%
+2026-12-10 13:16:06 | P=J♥,2♦ | B=K♠,3♣,9♦ | opp=1 | pot=45 | call=check | p_stack=451 | opp_stacks=738,251 | spr=10.0 | conf=1.00 | action=CHECK | wr=32.8%
+2026-12-10 13:16:12 | P=J♥,2♦ | B=K♠,3♣,9♦,9♠ | opp=1 | pot=45 | call=check | p_stack=451 | opp_stacks=738,251 | spr=10.0 | conf=1.00 | action=CHECK | wr=32.5%
+2026-12-10 13:16:17 | P=J♥,2♦ | B=K♠,3♣,9♦,9♠ | opp=1 | pot=45 | call=36 | p_stack=451 | opp_stacks=702,251 | spr=10.0 | conf=1.00 | action=FOLD | wr=32.5%
+2026-12-10 13:16:27 | P=5♠,J♦ | B=- | opp=2 | pot=75 | call=50 | p_stack=451 | opp_stacks=773,201,25,50 | spr=6.0 | conf=0.99 | action=FOLD | wr=28.6%
+2026-12-10 13:16:50 | P=8♥,Q♦ | B=- | opp=3 | pot=75 | call=check | p_stack=401 | opp_stacks=547,477,25 | spr=5.3 | conf=0.99 | action=CHECK | wr=25.4%
+2026-12-10 13:16:51 | P=8♥,Q♦ | B=- | opp=1 | pot=75 | call=check | p_stack=401 | opp_stacks=547,477,25 | spr=5.3 | conf=0.99 | action=CHECK | wr=54.2%
+2026-12-10 13:16:53 | P=8♥,Q♦ | B=- | opp=1 | pot=75 | call=check | p_stack=476 | opp_stacks=547,477 | spr=6.3 | conf=0.99 | action=CHECK | wr=54.2%
+2026-12-10 13:16:59 | P=7♣,5♣ | B=- | opp=2 | pot=75 | call=check | p_stack=451 | opp_stacks=497,477,50 | spr=6.0 | conf=1.00 | action=CHECK | wr=32.0%
+2026-12-10 13:17:01 | P=7♣,5♣ | B=- | opp=1 | pot=75 | call=25 | p_stack=451 | opp_stacks=497,477,50 | spr=6.0 | conf=1.00 | action=FOLD | wr=42.5%
+2026-12-10 13:17:13 | P=9♣,2♣ | B=- | opp=2 | pot=75 | call=50 | p_stack=451 | opp_stacks=547,427,25,50 | spr=6.0 | conf=1.00 | action=FOLD | wr=25.8%
+2026-12-10 13:17:43 | P=10♣,Q♠ | B=- | opp=3 | pot=75 | call=check | p_stack=401 | opp_stacks=957,67 | spr=5.3 | conf=1.00 | action=CHECK | wr=30.2%
+2026-12-10 13:17:44 | P=10♣,Q♠ | B=- | opp=1 | pot=75 | call=check | p_stack=401 | opp_stacks=957,67,25 | spr=5.3 | conf=1.00 | action=CHECK | wr=58.8%
+2026-12-10 13:17:46 | P=10♣,Q♠ | B=- | opp=1 | pot=75 | call=check | p_stack=476 | opp_stacks=957,67 | spr=6.3 | conf=1.00 | action=CHECK | wr=58.8%
+2026-12-10 13:17:52 | P=10♥,7♥ | B=- | opp=2 | pot=120 | call=check | p_stack=436 | opp_stacks=877,67,80 | spr=3.6 | conf=1.00 | action=CHECK | wr=34.8%
+2026-12-10 13:17:54 | P=10♥,7♥ | B=- | opp=2 | pot=120 | call=40 | p_stack=436 | opp_stacks=877,67,80 | spr=3.6 | conf=1.00 | action=FOLD | wr=34.8%
+2026-12-10 13:17:55 | P=10♥,7♥ | B=- | opp=1 | pot=120 | call=40 | p_stack=436 | opp_stacks=877,67,80 | spr=3.6 | conf=1.00 | action=CALL | wr=51.0%
+2026-12-10 13:18:00 | P=10♥,7♥ | B=- | opp=1 | pot=120 | call=40 | p_stack=396 | opp_stacks=877,67,80 | spr=3.3 | conf=1.00 | action=CALL | wr=51.0%
+2026-12-10 13:18:02 | P=10♥,7♥ | B=- | opp=1 | pot=120 | call=check | p_stack=396 | opp_stacks=877,67,80 | spr=3.3 | conf=1.00 | action=CHECK | wr=51.0%
+2026-12-10 13:18:03 | P=10♥,7♥ | B=5♦,8♥,J♣ | opp=1 | pot=120 | call=check | p_stack=396 | opp_stacks=877,67 | spr=3.3 | conf=0.99 | action=CHECK | wr=42.2%
+2026-12-10 13:18:16 | P=10♥,7♥ | B=5♦,8♥,J♣ | opp=1 | pot=120 | call=87 | p_stack=396 | opp_stacks=877,67 | spr=3.3 | conf=0.99 | action=FOLD | wr=42.2%
+2026-12-10 13:18:24 | P=10♥,7♥ | B=5♦,8♥,J♣,4♣ | opp=1 | pot=120 | call=check | p_stack=309 | opp_stacks=877,67 | spr=2.6 | conf=0.99 | action=CHECK | wr=35.2%
+2026-12-10 13:18:33 | P=10♥,7♥ | B=5♦,8♥,J♣,4♣,8♦ | opp=1 | pot=120 | call=check | p_stack=309 | opp_stacks=790,67 | spr=2.6 | conf=1.00 | action=CHECK | wr=17.6%
+2026-12-10 13:18:37 | P=10♥,7♥ | B=5♦,8♥,J♣,4♣,8♦ | opp=2 | pot=334 | call=check | p_stack=643 | opp_stacks=790,67 | spr=1.9 | conf=1.00 | action=CHECK | wr=2.7%
+2026-12-10 13:18:38 | P=10♥,7♥ | B=5♦,8♥,J♣,4♣,8♦ | opp=2 | pot=334 | call=check | p_stack=643 | opp_stacks=790,67,10 | spr=1.9 | conf=1.00 | action=CHECK | wr=2.7%
+2026-12-10 13:18:38 | P=10♥,7♥ | B=8♥,J♣,8♦ | opp=2 | pot=334 | call=check | p_stack=643 | opp_stacks=790,67,10 | spr=1.9 | conf=0.95 | action=CHECK | wr=30.0%
+2026-12-10 13:18:45 | P=10♣,2♣ | B=- | opp=2 | pot=107 | call=80 | p_stack=643 | opp_stacks=750,40,67 | spr=6.0 | conf=1.00 | action=FOLD | wr=29.0%
+2026-12-10 13:18:56 | P=A♥,4♣ | B=- | opp=3 | pot=120 | call=check | p_stack=563 | opp_stacks=750,67,40 | spr=4.7 | conf=1.00 | action=CHECK | wr=26.3%
+2026-12-10 13:18:58 | P=A♥,4♣ | B=- | opp=1 | pot=120 | call=check | p_stack=563 | opp_stacks=750,67,40 | spr=4.7 | conf=1.00 | action=CHECK | wr=55.8%
+2026-12-10 13:19:00 | P=A♥,4♣ | B=- | opp=1 | pot=- | call=check | p_stack=683 | opp_stacks=750,67,40 | spr=- | conf=1.00 | action=CHECK | wr=55.8%
+2026-12-10 13:19:06 | P=3♥,7♠ | B=- | opp=2 | pot=120 | call=check | p_stack=643 | opp_stacks=670,67,80 | spr=5.4 | conf=1.00 | action=CHECK | wr=22.7%
+2026-12-10 13:19:08 | P=3♥,7♠ | B=- | opp=2 | pot=120 | call=40 | p_stack=643 | opp_stacks=670,67,80 | spr=5.4 | conf=1.00 | action=FOLD | wr=22.7%
+2026-12-10 13:19:25 | P=Q♠,A♠ | B=- | opp=2 | pot=120 | call=80 | p_stack=643 | opp_stacks=643,94,40,80 | spr=5.4 | conf=1.00 | action=FOLD | wr=49.6%
+2026-12-10 13:19:30 | P=Q♠,A♠ | B=- | opp=2 | pot=120 | call=check | p_stack=563 | opp_stacks=643,94,40,80 | spr=4.7 | conf=1.00 | action=CHECK | wr=49.6%
+2026-12-10 13:19:30 | P=Q♠,A♠ | B=- | opp=1 | pot=120 | call=check | p_stack=563 | opp_stacks=643,94,40,80 | spr=4.7 | conf=1.00 | action=CHECK | wr=65.9%
+2026-12-10 13:19:32 | P=Q♠,A♠ | B=- | opp=1 | pot=120 | call=check | p_stack=563 | opp_stacks=643,94 | spr=4.7 | conf=1.00 | action=CHECK | wr=65.9%
+2026-12-10 13:19:33 | P=Q♠,A♠ | B=7♠,A♦ | opp=1 | pot=120 | call=check | p_stack=563 | opp_stacks=643,94 | spr=4.7 | conf=1.00 | action=RAISE FORT | wr=88.9%
+2026-12-10 13:19:34 | P=Q♠,A♠ | B=7♠,A♦,8♣ | opp=1 | pot=120 | call=check | p_stack=563 | opp_stacks=643,94 | spr=4.7 | conf=1.00 | action=RAISE | wr=85.0%
+2026-12-10 13:19:39 | P=Q♠,A♠ | B=7♠,A♦,8♣ | opp=1 | pot=120 | call=check | p_stack=463 | opp_stacks=643,94 | spr=3.9 | conf=1.00 | action=RAISE | wr=85.0%
+2026-12-10 13:19:41 | P=Q♠,A♠ | B=7♠,A♦,8♣ | opp=1 | pot=394 | call=check | p_stack=463 | opp_stacks=643,94 | spr=1.2 | conf=1.00 | action=ALL-IN | wr=85.0%
+2026-12-10 13:19:41 | P=Q♠,A♠ | B=7♠,A♦,8♣,10♥ | opp=1 | pot=394 | call=check | p_stack=463 | opp_stacks=643 | spr=1.2 | conf=1.00 | action=ALL-IN | wr=82.1%
+2026-12-10 13:19:42 | P=Q♠,A♠ | B=7♠,A♦,8♣,10♥,10♦ | opp=1 | pot=394 | call=check | p_stack=463 | opp_stacks=643 | spr=1.2 | conf=1.00 | action=ALL-IN | wr=87.7%
+2026-12-10 13:19:45 | P=Q♠,A♠ | B=7♠,A♦,8♣,10♥,10♦ | opp=1 | pot=394 | call=check | p_stack=857 | opp_stacks=643 | spr=1.6 | conf=1.00 | action=ALL-IN | wr=87.7%
+2026-12-10 13:19:46 | P=Q♦,A♦ | B=A♠,10♥,10♦ | opp=1 | pot=394 | call=check | p_stack=857 | opp_stacks=643 | spr=1.6 | conf=1.00 | action=ALL-IN | wr=87.7%
+2026-12-10 13:19:52 | P=6♥,7♥ | B=- | opp=2 | pot=180 | call=check | p_stack=737 | opp_stacks=583,60 | spr=3.2 | conf=1.00 | action=CHECK | wr=30.3%
+2026-12-10 13:19:52 | P=6♥,7♥ | B=- | opp=1 | pot=180 | call=check | p_stack=917 | opp_stacks=583,60 | spr=3.2 | conf=1.00 | action=CHECK | wr=43.1%
+2026-12-10 13:19:59 | P=J♣,4♥ | B=- | opp=1 | pot=180 | call=60 | p_stack=857 | opp_stacks=583,60 | spr=3.2 | conf=0.98 | action=CALL | wr=45.1%
+2026-12-10 13:20:06 | P=J♣,4♥ | B=- | opp=1 | pot=180 | call=check | p_stack=797 | opp_stacks=583,60 | spr=3.2 | conf=0.98 | action=CHECK | wr=45.1%
+2026-12-10 13:20:08 | P=J♣,4♥ | B=- | opp=1 | pot=180 | call=463 | p_stack=797 | opp_stacks=583,60 | spr=3.2 | conf=0.98 | action=FOLD | wr=45.1%
+2026-12-10 13:20:18 | P=9♣,8♣ | B=- | opp=1 | pot=180 | call=check | p_stack=677 | opp_stacks=583,60 | spr=3.2 | conf=1.00 | action=CHECK | wr=51.0%
+2026-12-10 13:20:23 | P=9♣,8♣ | B=2♦ | opp=1 | pot=180 | call=check | p_stack=677 | opp_stacks=583 | spr=3.2 | conf=1.00 | action=CHECK | wr=44.2%
+2026-12-10 13:20:24 | P=9♣,8♣ | B=2♦,A♦,5♣ | opp=1 | pot=180 | call=check | p_stack=677 | opp_stacks=583 | spr=3.2 | conf=1.00 | action=CHECK | wr=28.5%
+2026-12-10 13:20:43 | P=9♣,8♣ | B=2♦,A♦,5♣,4♦ | opp=1 | pot=180 | call=check | p_stack=677 | opp_stacks=583 | spr=3.2 | conf=1.00 | action=CHECK | wr=12.8%
+2026-12-10 13:20:52 | P=9♣,8♣ | B=2♦,A♦,5♣,4♦,10♣ | opp=1 | pot=180 | call=check | p_stack=677 | opp_stacks=583 | spr=3.2 | conf=1.00 | action=CHECK | wr=6.5%
+2026-12-10 13:20:57 | P=9♣,8♣ | B=2♦,A♦,5♣,4♦,10♣ | opp=1 | pot=180 | call=142 | p_stack=677 | opp_stacks=583 | spr=3.2 | conf=1.00 | action=FOLD | wr=6.5%
+2026-12-10 13:21:06 | P=6♦,7♣ | B=- | opp=1 | pot=180 | call=60 | p_stack=617 | opp_stacks=703 | spr=3.4 | conf=1.00 | action=FOLD | wr=41.6%
+2026-12-10 13:21:14 | P=A♦,A♣ | B=- | opp=1 | pot=180 | call=check | p_stack=497 | opp_stacks=703 | spr=2.8 | conf=1.00 | action=ALL-IN | wr=85.4%
+2026-12-10 13:21:19 | P=A♦,A♣ | B=- | opp=1 | pot=180 | call=check | p_stack=- | opp_stacks=703 | spr=3.9 | conf=1.00 | action=RAISE FORT | wr=85.4%
+2026-12-10 13:21:20 | P=A♦,A♣ | B=- | opp=1 | pot=737 | call=check | p_stack=- | opp_stacks=703 | spr=0.9 | conf=1.00 | action=ALL-IN | wr=85.4%
+2026-12-10 13:21:20 | P=A♦,A♣ | B=- | opp=1 | pot=737 | call=check | p_stack=737 | opp_stacks=703 | spr=0.9 | conf=1.00 | action=ALL-IN | wr=85.4%
+2026-12-10 13:21:26 | P=2♣,7♠ | B=- | opp=1 | pot=300 | call=100 | p_stack=637 | opp_stacks=703 | spr=2.1 | conf=1.00 | action=FOLD | wr=34.3%
+2026-12-10 13:21:37 | P=8♦,K♣ | B=- | opp=1 | pot=300 | call=check | p_stack=437 | opp_stacks=703 | spr=1.5 | conf=0.99 | action=CHECK | wr=56.1%
+2026-12-10 13:21:42 | P=8♦,K♣ | B=4♦,9♥,K♠ | opp=1 | pot=300 | call=check | p_stack=437 | opp_stacks=663 | spr=1.5 | conf=1.00 | action=ALL-IN | wr=83.6%
+2026-12-10 13:21:47 | P=8♦,K♣ | B=4♦,9♥,K♠ | opp=1 | pot=300 | call=check | p_stack=- | opp_stacks=663 | spr=2.2 | conf=1.00 | action=RAISE | wr=83.6%
+2026-12-10 13:21:50 | P=8♦,K♣ | B=4♦,9♥,K♠ | opp=1 | pot=1274 | call=check | p_stack=- | opp_stacks=663 | spr=0.5 | conf=1.00 | action=ALL-IN | wr=83.6%
+2026-12-10 13:21:50 | P=8♦,K♣ | B=4♦,9♥,K♠,8♥ | opp=1 | pot=1274 | call=check | p_stack=- | opp_stacks=663 | spr=0.5 | conf=0.99 | action=ALL-IN | wr=93.7%
+2026-12-10 13:21:51 | P=8♦,K♣ | B=4♦,9♥,K♠,8♥,7♥ | opp=1 | pot=1274 | call=check | p_stack=- | opp_stacks=226 | spr=0.2 | conf=1.00 | action=ALL-IN | wr=90.0%
+2026-12-10 13:21:54 | P=8♦,K♣ | B=4♦,9♥,K♠,8♥,7♥ | opp=1 | pot=1274 | call=check | p_stack=1274 | opp_stacks=226 | spr=0.2 | conf=1.00 | action=ALL-IN | wr=90.0%
+2026-12-10 13:21:55 | P=8♦,K♦ | B=9♥,K♠,8♥ | opp=1 | pot=1274 | call=check | p_stack=1274 | opp_stacks=226 | spr=0.2 | conf=1.00 | action=ALL-IN | wr=87.4%
+2026-12-10 13:22:01 | P=J♣,J♥ | B=- | opp=1 | pot=300 | call=100 | p_stack=1174 | opp_stacks=26,200 | spr=0.7 | conf=0.97 | action=ALL-IN | wr=78.2%
+2026-12-10 13:22:11 | P=J♣,J♥ | B=- | opp=2 | pot=300 | call=100 | p_stack=1074 | opp_stacks=26,200 | spr=0.7 | conf=0.97 | action=RAISE | wr=59.4%
+2026-12-10 13:22:13 | P=J♣,J♥ | B=- | opp=2 | pot=300 | call=26 | p_stack=1074 | opp_stacks=26,200 | spr=0.7 | conf=0.97 | action=RAISE | wr=59.4%
+2026-12-10 13:22:19 | P=J♣,J♥ | B=6♥ | opp=2 | pot=300 | call=check | p_stack=1048 | opp_stacks=- | spr=3.5 | conf=1.00 | action=RAISE | wr=63.3%
+2026-12-10 13:22:19 | P=J♣,J♥ | B=6♥,8♠,A♣ | opp=2 | pot=300 | call=check | p_stack=1048 | opp_stacks=- | spr=3.5 | conf=1.00 | action=CHECK | wr=54.1%
+2026-12-10 13:22:20 | P=J♣,J♥ | B=6♥,8♠,A♣,2♦ | opp=2 | pot=300 | call=check | p_stack=1048 | opp_stacks=- | spr=3.5 | conf=0.99 | action=CHECK | wr=59.3%
+2026-12-10 13:22:22 | P=J♣,J♥ | B=6♥,8♠,A♣,2♦,7♠ | opp=2 | pot=300 | call=check | p_stack=1048 | opp_stacks=- | spr=3.5 | conf=1.00 | action=CHECK | wr=53.8%
+2026-12-10 13:22:25 | P=J♣,J♥ | B=6♥,8♠,A♣,2♦,7♠ | opp=2 | pot=452 | call=check | p_stack=1048 | opp_stacks=452 | spr=1.0 | conf=1.00 | action=CHECK | wr=53.8%
+2026-12-10 13:22:31 | P=K♥,Q♣ | B=- | opp=1 | pot=300 | call=check | p_stack=848 | opp_stacks=352,100 | spr=1.2 | conf=1.00 | action=CHECK | wr=60.0%
+2026-12-10 13:22:35 | P=K♥,Q♣ | B=8♠,10♣,Q♠ | opp=1 | pot=300 | call=check | p_stack=848 | opp_stacks=252 | spr=0.8 | conf=0.87 | action=ALL-IN | wr=78.0%
+2026-12-10 13:22:52 | P=K♥,Q♣ | B=8♠,10♣,Q♠ | opp=1 | pot=300 | call=check | p_stack=596 | opp_stacks=252 | spr=0.8 | conf=0.87 | action=ALL-IN | wr=78.0%
+2026-12-10 13:22:55 | P=K♥,Q♣ | B=8♠,10♣,Q♠,Q♦ | opp=1 | pot=300 | call=check | p_stack=596 | opp_stacks=- | spr=2.0 | conf=0.88 | action=ALL-IN | wr=93.1%
+2026-12-10 13:22:56 | P=K♥,Q♣ | B=8♠,10♣,Q♠,Q♦,J♠ | opp=1 | pot=300 | call=check | p_stack=596 | opp_stacks=- | spr=2.0 | conf=0.97 | action=CHECK | wr=76.7%
+2026-12-10 13:22:59 | P=K♥,Q♣ | B=8♠,10♣,Q♠,Q♦,J♠ | opp=1 | pot=904 | call=check | p_stack=1500 | opp_stacks=- | spr=1.7 | conf=0.97 | action=ALL-IN | wr=76.7%
+2026-12-10 13:23:00 | P=K♥,Q♦ | B=Q♠,Q♣,J♠ | opp=1 | pot=904 | call=check | p_stack=1500 | opp_stacks=- | spr=1.7 | conf=0.99 | action=ALL-IN | wr=92.5%
