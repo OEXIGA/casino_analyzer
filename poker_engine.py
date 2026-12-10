@@ -1,0 +1,784 @@
+"""
+poker_engine.py — Moteur Texas Hold'em vectorisé NumPy, analyse des tapis/SPR et stratégie prudente.
+
+Module pur sans dépendance graphique (Tkinter/PIL/OCR).
+"""
+
+from functools import lru_cache
+import zlib
+
+import numpy as np
+
+RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
+SUITS = ['♠', '♥', '♦', '♣']
+RANK_ORDER = {r: i for i, r in enumerate(RANKS)}
+SUIT_ORDER = {s: i for i, s in enumerate(SUITS)}
+
+DECK_POOL = [(r, s) for r in RANKS for s in SUITS]  # 52 cartes
+
+_BASE15_5 = 15 ** 5  # 759375
+
+
+def card_value(rank: str) -> int:
+    """Valeur numérique d'un rang (0..12) pour le calcul de main."""
+    return RANK_ORDER.get(rank, -1)
+
+
+def _encode_tb(*vals: int) -> float:
+    """Encode jusqu'à 5 valeurs de rangs en score lexicographique base 15."""
+    score = 0
+    for v in (list(vals) + [0] * 5)[:5]:
+        score = score * 15 + int(v)
+    return float(score)
+
+
+def _best_straight_high(unique_vals: set[int]) -> int | None:
+    """Retourne la valeur haute de la meilleure suite (>= 5 cartes consécutives) ou None."""
+    for high in range(12, 3, -1):
+        if all((high - offset) in unique_vals for offset in range(5)):
+            return high
+    if {12, 0, 1, 2, 3}.issubset(unique_vals):
+        return 3
+    return None
+
+
+def evaluate_best_hand(all_cards: list[tuple[str, str]]) -> tuple[int, float, str]:
+    """
+    Évalue la meilleure main parmi all_cards (2 à 7+ cartes).
+    Retourne (category, tiebreak_value, description).
+
+    Catégories :
+        8 = Quinte Flush Royale
+        7 = Quinte Flush
+        6 = Carré
+        5 = Full House
+        4 = Couleur
+        3 = Suite
+        2 = Brelan
+        1 = Double Paire
+        0 = Paire
+       -1 = Carte Haute
+    """
+    if not all_cards:
+        return (-1, 0.0, "--")
+
+    all_vals: list[int] = []
+    counts_by_val: dict[int, int] = {}
+    by_suit: dict[str, list[int]] = {}
+    for rank, suit in all_cards:
+        val = card_value(rank)
+        if val < 0:
+            continue
+        all_vals.append(val)
+        counts_by_val[val] = counts_by_val.get(val, 0) + 1
+        by_suit.setdefault(suit, []).append(val)
+
+    if not all_vals:
+        return (-1, 0.0, "--")
+
+    # 8 & 7 : Quinte Flush Royale / Quinte Flush
+    best_sf_high = -1
+    for vals in by_suit.values():
+        if len(vals) >= 5:
+            sf_high = _best_straight_high(set(vals))
+            if sf_high is not None and sf_high > best_sf_high:
+                best_sf_high = sf_high
+    if best_sf_high >= 0:
+        if best_sf_high == 12:
+            return (8, _encode_tb(12), "Quinte Flush Royale")
+        return (7, _encode_tb(best_sf_high), f"Quinte Flush ({RANKS[best_sf_high]})")
+
+    # 6 : Carré
+    quads = sorted((v for v, c in counts_by_val.items() if c >= 4), reverse=True)
+    if quads:
+        q_val = quads[0]
+        kickers = sorted((v for v in all_vals if v != q_val), reverse=True)
+        kicker = kickers[0] if kickers else 0
+        return (6, _encode_tb(q_val, kicker), f"Carré de {RANKS[q_val]}")
+
+    # 5 : Full House (brelan + au moins une paire distincte)
+    trips = sorted((v for v, c in counts_by_val.items() if c >= 3), reverse=True)
+    if trips:
+        t_val = trips[0]
+        pair_candidates = sorted(
+            (v for v, c in counts_by_val.items() if c >= 2 and v != t_val), reverse=True
+        )
+        if pair_candidates:
+            p_val = pair_candidates[0]
+            return (5, _encode_tb(t_val, p_val), f"Full House ({RANKS[t_val]}+{RANKS[p_val]})")
+
+    # 4 : Couleur
+    best_flush: tuple[float, str] | None = None
+    for suit, vals in by_suit.items():
+        if len(vals) >= 5:
+            top5 = sorted(vals, reverse=True)[:5]
+            score = _encode_tb(*top5)
+            if best_flush is None or score > best_flush[0]:
+                best_flush = (score, suit)
+    if best_flush is not None:
+        return (4, best_flush[0], f"Couleur ({best_flush[1]})")
+
+    # 3 : Suite
+    st_high = _best_straight_high(set(all_vals))
+    if st_high is not None:
+        return (3, _encode_tb(st_high), f"Suite ({RANKS[st_high]})")
+
+    # 2 : Brelan
+    if trips:
+        t_val = trips[0]
+        kickers = sorted((v for v in all_vals if v != t_val), reverse=True)[:2]
+        return (2, _encode_tb(t_val, *kickers), f"Brelan de {RANKS[t_val]}")
+
+    # 1 & 0 : Double Paire / Paire
+    pairs = sorted((v for v, c in counts_by_val.items() if c == 2), reverse=True)
+    if len(pairs) >= 2:
+        p1, p2 = pairs[0], pairs[1]
+        kickers = sorted((v for v in all_vals if v not in (p1, p2)), reverse=True)[:1]
+        return (1, _encode_tb(p1, p2, *kickers), f"Double Paire ({RANKS[p1]}+{RANKS[p2]})")
+    if len(pairs) == 1:
+        p1 = pairs[0]
+        kickers = sorted((v for v in all_vals if v != p1), reverse=True)[:3]
+        return (0, _encode_tb(p1, *kickers), f"Paire de {RANKS[p1]}")
+
+    # -1 : Carte Haute
+    top5 = sorted(all_vals, reverse=True)[:5]
+    return (-1, _encode_tb(*top5), f"Carte Haute ({RANKS[top5[0]]})")
+
+
+# ==============================================================================
+# Tables précalculées (8192 masques de 13 rangs) pour l'évaluateur NumPy vectorisé
+# ==============================================================================
+
+def _build_luts():
+    straight_lut = np.full(8192, -1, dtype=np.int32)
+    bit_count_lut = np.zeros(8192, dtype=np.int8)
+    top1_lut = np.zeros(8192, dtype=np.int32)
+    top2_lut = np.zeros(8192, dtype=np.int32)
+    top3_lut = np.zeros(8192, dtype=np.int32)
+    top5_lut = np.zeros(8192, dtype=np.int64)
+
+    straight_masks = [(high, sum(1 << (high - off) for off in range(5))) for high in range(12, 3, -1)]
+    wheel_mask = (1 << 12) | (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3)
+
+    for mask in range(8192):
+        bits = [b for b in range(12, -1, -1) if (mask >> b) & 1]
+        bit_count_lut[mask] = len(bits)
+        if bits:
+            top1_lut[mask] = bits[0]
+            b2 = (bits + [0, 0])[:2]
+            top2_lut[mask] = b2[0] * 15 + b2[1]
+            b3 = (bits + [0, 0, 0])[:3]
+            top3_lut[mask] = (b3[0] * 15 + b3[1]) * 15 + b3[2]
+            b5 = (bits + [0, 0, 0, 0, 0])[:5]
+            top5_lut[mask] = (((b5[0] * 15 + b5[1]) * 15 + b5[2]) * 15 + b5[3]) * 15 + b5[4]
+
+        for high, sm in straight_masks:
+            if (mask & sm) == sm:
+                straight_lut[mask] = high
+                break
+        else:
+            if (mask & wheel_mask) == wheel_mask:
+                straight_lut[mask] = 3
+
+    return straight_lut, bit_count_lut, top1_lut, top2_lut, top3_lut, top5_lut
+
+
+_STRAIGHT_LUT, _BIT_COUNT_LUT, _TOP1_LUT, _TOP2_LUT, _TOP3_LUT, _TOP5_LUT = _build_luts()
+_RANKS_13 = np.arange(13, dtype=np.int8)
+_POW2_13 = (1 << np.arange(13, dtype=np.int32)).astype(np.int32)
+
+
+def _evaluate_hands_batch(cards_int: np.ndarray) -> np.ndarray:
+    """
+    Évalue un lot de mains shape (M, N) d'entiers 0..51 (rank = c // 4, suit = c % 4).
+    Retourne un score int64 strictement équivalent à (category + 1) * 15**5 + tiebreak.
+    """
+    ranks = cards_int // 4  # (M, N)
+    suits = cards_int % 4   # (M, N)
+    rank_bits = (1 << ranks).astype(np.int32)
+
+    # Masque des rangs présents par enseigne : shape (M, 4)
+    suit_masks = np.stack(
+        [np.bitwise_or.reduce(np.where(suits == s, rank_bits, 0), axis=1) for s in range(4)],
+        axis=1,
+    )
+    all_mask = (
+        suit_masks[:, 0] | suit_masks[:, 1] | suit_masks[:, 2] | suit_masks[:, 3]
+    )
+
+    # Comptage des occurrences de chaque rang : shape (M, 13)
+    counts = (ranks[:, :, None] == _RANKS_13).sum(axis=1)
+    m4 = ((counts >= 4) @ _POW2_13).astype(np.int32)
+    m3 = ((counts >= 3) @ _POW2_13).astype(np.int32)
+    m2 = ((counts >= 2) @ _POW2_13).astype(np.int32)
+    m_eq2 = ((counts == 2) @ _POW2_13).astype(np.int32)
+
+    # 8 & 7 : Quinte Flush Royale / Quinte Flush
+    sf_high = np.max(_STRAIGHT_LUT[suit_masks], axis=1)
+    is_rf = sf_high == 12
+    is_sf = (sf_high >= 0) & (~is_rf)
+
+    # 6 : Carré
+    is_quad = m4 > 0
+    q_val = _TOP1_LUT[m4]
+    q_kick = _TOP1_LUT[all_mask ^ np.where(is_quad, 1 << q_val, 0)]
+    quad_tb = (q_val.astype(np.int64) * 15 + q_kick) * 3375
+
+    # 5 : Full House
+    t_val = _TOP1_LUT[m3]
+    full_pair_mask = m2 ^ np.where(m3 > 0, 1 << t_val, 0)
+    is_full = (m3 > 0) & (full_pair_mask > 0)
+    p_full = _TOP1_LUT[full_pair_mask]
+    full_tb = (t_val.astype(np.int64) * 15 + p_full) * 3375
+
+    # 4 : Couleur
+    fl_cnt = _BIT_COUNT_LUT[suit_masks] >= 5
+    is_flush = np.any(fl_cnt, axis=1)
+    flush_tb = np.max(np.where(fl_cnt, _TOP5_LUT[suit_masks], 0), axis=1)
+
+    # 3 : Suite
+    st_high = _STRAIGHT_LUT[all_mask]
+    is_straight = st_high >= 0
+    straight_tb = st_high.astype(np.int64) * 50625
+
+    # 2 : Brelan
+    is_trips = (m3 > 0) & (~is_full)
+    t_kick_tb = _TOP2_LUT[all_mask ^ np.where(m3 > 0, 1 << t_val, 0)]
+    trips_tb = (t_val.astype(np.int64) * 225 + t_kick_tb) * 225
+
+    # 1 : Double Paire
+    pair_cnt = _BIT_COUNT_LUT[m_eq2]
+    is_two_pair = pair_cnt >= 2
+    p1 = _TOP1_LUT[m_eq2]
+    m_eq2_rem = m_eq2 ^ np.where(pair_cnt >= 1, 1 << p1, 0)
+    p2 = _TOP1_LUT[m_eq2_rem]
+    tp_kick = _TOP1_LUT[all_mask ^ np.where(is_two_pair, (1 << p1) | (1 << p2), 0)]
+    two_pair_tb = ((p1.astype(np.int64) * 15 + p2) * 15 + tp_kick) * 225
+
+    # 0 : Paire
+    is_pair = pair_cnt == 1
+    p_kick_tb = _TOP3_LUT[all_mask ^ np.where(is_pair, 1 << p1, 0)]
+    pair_tb = (p1.astype(np.int64) * 3375 + p_kick_tb) * 15
+
+    # -1 : Carte Haute
+    high_tb = _TOP5_LUT[all_mask]
+
+    # Combinaison par priorité décroissante
+    scores = high_tb
+    scores = np.where(is_pair, 1 * _BASE15_5 + pair_tb, scores)
+    scores = np.where(is_two_pair, 2 * _BASE15_5 + two_pair_tb, scores)
+    scores = np.where(is_trips, 3 * _BASE15_5 + trips_tb, scores)
+    scores = np.where(is_straight, 4 * _BASE15_5 + straight_tb, scores)
+    scores = np.where(is_flush, 5 * _BASE15_5 + flush_tb, scores)
+    scores = np.where(is_full, 6 * _BASE15_5 + full_tb, scores)
+    scores = np.where(is_quad, 7 * _BASE15_5 + quad_tb, scores)
+    scores = np.where(is_sf, 8 * _BASE15_5 + sf_high.astype(np.int64) * 50625, scores)
+    scores = np.where(is_rf, 9 * _BASE15_5 + 12 * 50625, scores)
+    return scores
+
+
+def _card_to_int(card: tuple[str, str]) -> int:
+    return RANK_ORDER[card[0]] * 4 + SUIT_ORDER[card[1]]
+
+
+def count_unknown_suits(cards: list[tuple[str, str]]) -> int:
+    """Compte le nombre de cartes dont l'enseigne est inconnue ou invalide."""
+    return sum(1 for _, s in cards if s not in SUITS)
+
+
+def _normalize_visible_cards(cards: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """
+    Garantit des enseignes valides dans SUITS sans doublons de cartes visibles.
+    Pour les enseignes inconnues ('?'), choisit l'enseigne la moins fréquente
+    afin de ne jamais créer artificiellement de fausses couleurs.
+    """
+    suit_counts = {s: 0 for s in SUITS}
+    for rank, suit in cards:
+        if suit in SUITS and rank in RANK_ORDER:
+            suit_counts[suit] += 1
+
+    used: set[tuple[str, str]] = set()
+    normalized: list[tuple[str, str]] = []
+    for rank, suit in cards:
+        if suit in SUITS and (rank, suit) not in used:
+            card = (rank, suit)
+        else:
+            candidates = [s for s in SUITS if (rank, s) not in used]
+            if candidates:
+                best_s = min(candidates, key=lambda s: (suit_counts[s], SUITS.index(s)))
+                suit_counts[best_s] += 1
+                card = (rank, best_s)
+            else:
+                card = (rank, SUITS[0])
+        used.add(card)
+        normalized.append(card)
+    return normalized
+
+
+@lru_cache(maxsize=512)
+def _simulate_holdem_cached(
+    hole_key: tuple[tuple[str, str], ...],
+    board_key: tuple[tuple[str, str], ...],
+    num_opponents: int,
+    n_sims: int,
+) -> float:
+    """Simulation Monte Carlo vectorisée NumPy déterministe mise en cache."""
+    seed = zlib.crc32(repr((hole_key, board_key, num_opponents, n_sims)).encode('utf-8'))
+    rng = np.random.default_rng(seed)
+
+    hole_ints = [_card_to_int(c) for c in hole_key]
+    board_ints = [_card_to_int(c) for c in board_key]
+    visible_set = set(hole_ints) | set(board_ints)
+    remaining = np.array([c for c in range(52) if c not in visible_set], dtype=np.int32)
+    r_len = len(remaining)
+
+    missing_board = max(0, 5 - len(board_ints))
+    k_draw = missing_board + 2 * num_opponents
+    if k_draw > r_len:
+        return 0.0
+
+    # Tirage sans remise vectorisé (Fisher-Yates partiel)
+    deck = np.broadcast_to(remaining, (n_sims, r_len)).copy()
+    rows = np.arange(n_sims)
+    for k in range(k_draw):
+        j = rng.integers(k, r_len, size=n_sims)
+        tmp = deck[:, k].copy()
+        deck[:, k] = deck[rows, j]
+        deck[rows, j] = tmp
+    drawn = deck[:, :k_draw]
+
+    hole_arr = np.broadcast_to(np.array(hole_ints, dtype=np.int32), (n_sims, len(hole_ints)))
+    if board_ints:
+        known_board = np.broadcast_to(np.array(board_ints, dtype=np.int32), (n_sims, len(board_ints)))
+        full_board = np.concatenate([known_board, drawn[:, :missing_board]], axis=1)
+    else:
+        full_board = drawn[:, :missing_board]
+
+    my_cards = np.concatenate([hole_arr, full_board], axis=1)
+    my_scores = _evaluate_hands_batch(my_cards)
+
+    opp_holes = drawn[:, missing_board:].reshape(n_sims, num_opponents, 2)
+    opp_boards = np.broadcast_to(full_board[:, None, :], (n_sims, num_opponents, 5))
+    opp_cards = np.concatenate([opp_holes, opp_boards], axis=2).reshape(n_sims * num_opponents, 7)
+    opp_scores = _evaluate_hands_batch(opp_cards).reshape(n_sims, num_opponents)
+    max_opp = opp_scores.max(axis=1)
+
+    wins = int(np.sum(my_scores > max_opp))
+    ties = int(np.sum(my_scores == max_opp))
+    win_pct = (wins + ties * 0.5) / n_sims * 100.0
+    return round(win_pct, 1)
+
+
+def simulate_holdem(
+    hole_cards: list[tuple[str, str]],
+    board: list[tuple[str, str]],
+    num_opponents: int = 1,
+    n_sims: int = 2500,
+) -> float:
+    """
+    Simule une partie de Texas Hold'em de manière déterministe pour un état donné.
+    hole_cards = les 2 cartes du joueur.
+    board = les cartes communes (0 à 5).
+    num_opponents = nombre d'adversaires actifs (1..8).
+    """
+    if len(hole_cards) < 2:
+        return 0.0
+    n_opp = max(1, int(num_opponents))
+    norm = _normalize_visible_cards(list(hole_cards[:2]) + list(board[:5]))
+    norm_hole = tuple(norm[:2])
+    norm_board = tuple(norm[2:])
+    return _simulate_holdem_cached(norm_hole, norm_board, n_opp, max(1, int(n_sims)))
+
+
+# ==============================================================================
+# Analyse des cotes du pot, des tapis (stacks) & Stratégie prudente
+# ==============================================================================
+
+def calculate_pot_odds(pot: int | None, to_call: int | None) -> float | None:
+    """Calcule la cote du pot (%) = to_call / (pot + to_call) * 100."""
+    if to_call == 0:
+        return 0.0
+    if pot is not None and pot > 0 and to_call is not None and to_call > 0:
+        return round(to_call / (pot + to_call) * 100.0, 1)
+    return None
+
+
+def analyze_stacks(
+    pot: int | None = None,
+    to_call: int | None = None,
+    player_stack: int | None = None,
+    opponent_stacks: list[int] | None = None,
+) -> dict:
+    """
+    Analyse les tapis (joueur et adversaires), le tapis effectif et le SPR (Stack-to-Pot Ratio).
+    """
+    valid_opp = [int(s) for s in (opponent_stacks or []) if s is not None and s > 0]
+    max_opp = max(valid_opp) if valid_opp else None
+    min_opp = min(valid_opp) if valid_opp else None
+    avg_opp = int(round(sum(valid_opp) / len(valid_opp))) if valid_opp else None
+
+    p_stack = int(player_stack) if player_stack is not None and player_stack > 0 else None
+    if p_stack is not None and max_opp is not None:
+        eff_stack = min(p_stack, max_opp)
+    elif p_stack is not None:
+        eff_stack = p_stack
+    elif max_opp is not None:
+        eff_stack = max_opp
+    else:
+        eff_stack = None
+
+    spr = round(eff_stack / pot, 2) if (pot is not None and pot > 0 and eff_stack is not None) else None
+    call_stack_ratio = (
+        round(to_call / p_stack, 3)
+        if (p_stack is not None and to_call is not None and to_call > 0)
+        else None
+    )
+    bet_to_pot = (
+        round(to_call / pot, 3)
+        if (pot is not None and pot > 0 and to_call is not None and to_call > 0)
+        else None
+    )
+    is_facing_all_in = bool(p_stack is not None and to_call is not None and to_call >= 0.75 * p_stack)
+
+    return {
+        'player_stack': p_stack,
+        'opponent_stacks': valid_opp,
+        'max_opponent_stack': max_opp,
+        'min_opponent_stack': min_opp,
+        'avg_opponent_stack': avg_opp,
+        'effective_stack': eff_stack,
+        'spr': spr,
+        'call_stack_ratio': call_stack_ratio,
+        'bet_to_pot': bet_to_pot,
+        'is_facing_all_in': is_facing_all_in,
+    }
+
+
+def get_action_thresholds(
+    num_opponents: int,
+    board_len: int,
+    risk_profile: str = 'prudent',
+) -> dict[str, float]:
+    """
+    Calcule les seuils d'équité (%) pour CALL / RAISE / RAISE FORT
+    selon la street, le nombre d'adversaires et le profil de risque.
+    """
+    n_opp = max(1, int(num_opponents))
+    fair_eq = 100.0 / (n_opp + 1)
+
+    if board_len < 3:
+        t_call = max(fair_eq * 1.08, 100.0 * (0.54 ** (n_opp ** 0.72)))
+        t_raise = max(t_call + 8.0, 100.0 * (0.64 ** (n_opp ** 0.73)))
+        t_raise_fort = max(t_raise + 10.0, 100.0 * (0.78 ** (n_opp ** 0.73)))
+    else:
+        river_adj = 2.5 if board_len >= 5 else 0.0
+        t_call = max(fair_eq * 0.96, 100.0 * (0.54 ** (n_opp ** 0.72)))
+        t_raise = max(t_call + 10.0, 100.0 * (0.78 ** (n_opp ** 0.80)) + river_adj)
+        t_raise_fort = max(t_raise + 11.0, 100.0 * (0.92 ** (n_opp ** 0.80)) + river_adj * 0.5)
+
+    if risk_profile == 'prudent':
+        t_call += 2.5
+        t_raise += 3.0
+        t_raise_fort += 4.0
+    elif risk_profile == 'agressif':
+        t_call -= 2.0
+        t_raise -= 2.5
+        t_raise_fort -= 3.0
+
+    return {
+        'call': round(min(90.0, max(12.0, t_call)), 1),
+        'raise': round(min(94.0, max(20.0, t_raise)), 1),
+        'raise_fort': round(min(97.0, max(28.0, t_raise_fort)), 1),
+    }
+
+
+def _compute_aggression_penalty(
+    n_opp: int,
+    board_len: int,
+    can_check: bool | None,
+    to_call: int | None,
+    stack_info: dict,
+    unknown_suits: int,
+    risk_profile: str,
+) -> float:
+    """
+    Pénalité d'équité lorsque l'adversaire montre de la force (mise/relance)
+    ou que les enseignes ne sont pas confirmées.
+    """
+    base = 0.0
+    if can_check is False and to_call is not None and to_call > 0:
+        bet_to_pot = stack_info.get('bet_to_pot')
+        if bet_to_pot is None:
+            base = 4.0
+        elif bet_to_pot <= 0.35:
+            base = 3.0
+        elif bet_to_pot <= 0.75:
+            base = 6.0
+        elif bet_to_pot <= 1.25:
+            base = 10.0
+        else:
+            base = 13.0
+
+        call_ratio = stack_info.get('call_stack_ratio')
+        if call_ratio is not None:
+            if call_ratio >= 0.70:
+                base += 8.0
+            elif call_ratio >= 0.45:
+                base += 5.5
+            elif call_ratio >= 0.30:
+                base += 3.0
+
+        if n_opp >= 2:
+            base += 1.5 * min(3, n_opp - 1)
+
+        mult = {'prudent': 1.25, 'equilibre': 1.0, 'agressif': 0.75}.get(risk_profile, 1.25)
+        base *= mult
+
+    if unknown_suits > 0:
+        base += 3.0 if board_len >= 3 else 1.5
+
+    return round(base, 1)
+
+
+def _format_sizing_hint(
+    action: str,
+    pot: int | None,
+    to_call: int | None,
+    pot_odds: float | None,
+    stack_info: dict,
+    can_check: bool | None,
+) -> str:
+    """Produit une suggestion de mise réaliste en fraction de pot et en jetons."""
+    eff_stack = stack_info.get('effective_stack')
+
+    def _cap_amount(raw_amt: int) -> int:
+        if eff_stack is not None and eff_stack > 0:
+            return min(raw_amt, eff_stack)
+        return raw_amt
+
+    if action == 'ALL-IN':
+        if eff_stack is not None:
+            return f"Tapis effectif : {eff_stack} (main monstrueuse / pot engagé)"
+        return "Tapis (main monstrueuse / pot engagé)"
+
+    if action == 'RAISE FORT':
+        if pot is not None and pot > 0:
+            target = _cap_amount(int(round(pot * 0.75)))
+            prefix = "Miser" if can_check is True else "Relancer"
+            return f"{prefix} ~2/3–3/4 Pot (~{target})"
+        return "Mise : 2/3 – 3/4 Pot (très forte valeur)"
+
+    if action == 'RAISE':
+        if pot is not None and pot > 0:
+            target = _cap_amount(int(round(pot * 0.50)))
+            prefix = "Miser" if can_check is True else "Relancer"
+            return f"{prefix} ~1/2 Pot (~{target})"
+        return "Mise : 1/3 – 1/2 Pot (bonne valeur)"
+
+    if action == 'CALL':
+        if to_call is not None and to_call > 0 and pot_odds is not None:
+            return f"Suivre {to_call} (cote du pot : {pot_odds:.0f}%)"
+        if to_call is not None and to_call > 0:
+            return f"Suivre {to_call} (contrôle de pot)"
+        return "Suivre (contrôle / tirage)"
+
+    if action == 'CHECK':
+        return "Check gratuit — aucun risque"
+
+    if action == 'FOLD':
+        if to_call is not None and to_call > 0 and pot_odds is not None:
+            return f"Trop risqué : {to_call} à suivre (cote : {pot_odds:.0f}%)"
+        return "Trop risqué / main trop faible"
+
+    return ""
+
+
+def recommend_poker_decision(
+    hole_cards: list[tuple[str, str]],
+    board: list[tuple[str, str]],
+    num_opponents: int = 1,
+    pot: int | None = None,
+    to_call: int | None = None,
+    can_check: bool | None = None,
+    player_stack: int | None = None,
+    opponent_stacks: list[int] | None = None,
+    n_sims: int = 2500,
+    strategy_cfg: dict | None = None,
+) -> dict:
+    """
+    Évalue la main, les tapis, le SPR et retourne un dictionnaire complet de décision :
+    {action, wr, effective_wr, hand_desc, category, sizing_hint, stack_info, pot_odds, risk_note}.
+    """
+    if len(hole_cards) < 2:
+        return {
+            'action': None,
+            'wr': 0.0,
+            'effective_wr': 0.0,
+            'hand_desc': '--',
+            'category': -1,
+            'sizing_hint': '',
+            'stack_info': analyze_stacks(pot, to_call, player_stack, opponent_stacks),
+            'pot_odds': calculate_pot_odds(pot, to_call),
+            'risk_note': '',
+        }
+
+    cfg = strategy_cfg or {}
+    risk_profile = str(cfg.get('risk_profile', 'prudent')).lower()
+    allow_all_in = bool(cfg.get('allow_all_in', True))
+    all_in_min_equity = float(cfg.get('all_in_min_equity', 88.0))
+    all_in_max_spr = float(cfg.get('all_in_max_spr', 1.8))
+
+    n_opp = max(1, int(num_opponents))
+    raw_cards = list(hole_cards[:2]) + list(board[:5])
+    unknown_suits = count_unknown_suits(raw_cards)
+    norm = _normalize_visible_cards(raw_cards)
+    norm_hole = norm[:2]
+    norm_board = norm[2:]
+
+    wr = simulate_holdem(norm_hole, norm_board, n_opp, n_sims=n_sims)
+    category, _, hand_desc = evaluate_best_hand(norm_hole + norm_board)
+    stack_info = analyze_stacks(pot, to_call, player_stack, opponent_stacks)
+    pot_odds = calculate_pot_odds(pot, to_call)
+    thresholds = get_action_thresholds(n_opp, len(norm_board), risk_profile=risk_profile)
+
+    penalty = _compute_aggression_penalty(
+        n_opp=n_opp,
+        board_len=len(norm_board),
+        can_check=can_check,
+        to_call=to_call,
+        stack_info=stack_info,
+        unknown_suits=unknown_suits,
+        risk_profile=risk_profile,
+    )
+    effective_wr = max(0.0, round(wr - penalty, 1))
+
+    # Conditions strictes pour autoriser un ALL-IN
+    spr = stack_info.get('spr')
+    p_stack = stack_info.get('player_stack')
+    postflop = len(norm_board) >= 3
+    short_stack_threshold = max(62.0, 72.0 - 3.0 * max(0, n_opp - 1))
+    is_premium_pair = (
+        not postflop
+        and norm_hole[0][0] == norm_hole[1][0]
+        and norm_hole[0][0] in ('A', 'K')
+    )
+    is_short_or_committed = (
+        (spr is not None and spr <= all_in_max_spr)
+        or (p_stack is not None and to_call is not None and to_call >= 0.65 * p_stack)
+    )
+
+    can_all_in = (
+        allow_all_in
+        and unknown_suits == 0
+        and (
+            (postflop and category >= 2 and wr >= max(90.0, all_in_min_equity) and effective_wr >= 84.0)
+            or (is_short_or_committed and effective_wr >= short_stack_threshold and (not postflop or category >= 1 or wr >= 78.0))
+            or (is_premium_pair and spr is not None and spr <= 3.5 and effective_wr >= 76.0)
+        )
+    )
+
+    # Prudence post-flop : RAISE FORT exige une vraie main faite (ou très forte équité)
+    made_hand_ok = (not postflop) or (category >= 1) or (category == 0 and (spr is None or spr < 5.0)) or (effective_wr >= 82.0)
+
+    if can_check is True or to_call == 0:
+        if can_all_in:
+            action = "ALL-IN"
+        elif effective_wr >= thresholds['raise_fort'] and made_hand_ok:
+            action = "RAISE FORT"
+        elif effective_wr >= thresholds['raise']:
+            action = "RAISE"
+        else:
+            action = "CHECK"
+    elif pot is not None and pot > 0 and to_call is not None and to_call > 0:
+        eff_call = max(pot_odds + 5.0, min(thresholds['call'], pot_odds + 14.0))
+        if risk_profile == 'prudent' and stack_info.get('call_stack_ratio') is not None and stack_info['call_stack_ratio'] >= 0.35:
+            eff_call = max(eff_call, pot_odds + 8.0)
+        if stack_info.get('is_facing_all_in') and (pot_odds is None or pot_odds > 22.0):
+            eff_call = max(eff_call, 56.0 if not postflop else 58.0)
+
+        eff_raise = min(94.0, max(thresholds['raise'], eff_call + 10.0))
+        eff_raise_fort = min(97.0, max(thresholds['raise_fort'], eff_raise + 10.0))
+
+        # Si suivre coûte déjà tout notre tapis, une relance équivaut à tapis
+        call_is_all_in = bool(p_stack is not None and to_call >= p_stack)
+
+        if can_all_in:
+            action = "ALL-IN"
+        elif call_is_all_in:
+            action = "CALL" if effective_wr >= eff_call else "FOLD"
+        elif effective_wr >= eff_raise_fort and made_hand_ok:
+            action = "RAISE FORT"
+        elif effective_wr >= eff_raise:
+            action = "RAISE"
+        elif effective_wr >= eff_call:
+            action = "CALL"
+        else:
+            action = "FOLD"
+    else:
+        if can_all_in:
+            action = "ALL-IN"
+        elif effective_wr >= thresholds['raise_fort'] and made_hand_ok:
+            action = "RAISE FORT"
+        elif effective_wr >= thresholds['raise']:
+            action = "RAISE"
+        elif effective_wr >= thresholds['call']:
+            action = "CALL"
+        else:
+            action = "FOLD"
+
+    # Prudence supplémentaire si une enseigne est inconnue et que la main semble être une couleur
+    if unknown_suits > 0 and action == 'RAISE FORT':
+        if category in (4, 7, 8):
+            action = "RAISE"
+
+    sizing_hint = _format_sizing_hint(action, pot, to_call, pot_odds, stack_info, can_check)
+    risk_notes: list[str] = []
+    if penalty > 0:
+        risk_notes.append(f"ajust. risque -{penalty:.1f}%")
+    if unknown_suits > 0:
+        risk_notes.append("enseigne(s) incertaine(s)")
+    if spr is not None:
+        risk_notes.append(f"SPR {spr:.1f}")
+
+    return {
+        'action': action,
+        'wr': wr,
+        'effective_wr': effective_wr,
+        'hand_desc': hand_desc,
+        'category': category,
+        'sizing_hint': sizing_hint,
+        'stack_info': stack_info,
+        'pot_odds': pot_odds,
+        'risk_note': ", ".join(risk_notes),
+    }
+
+
+def recommend_poker_action(
+    hole_cards: list[tuple[str, str]],
+    board: list[tuple[str, str]],
+    num_opponents: int = 1,
+    pot: int | None = None,
+    to_call: int | None = None,
+    can_check: bool | None = None,
+    player_stack: int | None = None,
+    opponent_stacks: list[int] | None = None,
+    n_sims: int = 2500,
+    strategy_cfg: dict | None = None,
+) -> tuple[str | None, float, str]:
+    """
+    Wrapper compatible retournant (action_label, win_rate_pct, hand_description),
+    ou (None, 0.0, '--') si < 2 cartes joueur.
+    """
+    dec = recommend_poker_decision(
+        hole_cards=hole_cards,
+        board=board,
+        num_opponents=num_opponents,
+        pot=pot,
+        to_call=to_call,
+        can_check=can_check,
+        player_stack=player_stack,
+        opponent_stacks=opponent_stacks,
+        n_sims=n_sims,
+        strategy_cfg=strategy_cfg,
+    )
+    return dec['action'], dec['wr'], dec['hand_desc']

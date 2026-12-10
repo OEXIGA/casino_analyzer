@@ -110,12 +110,6 @@ class CasinoLauncher:
         """Ouvre le fichier config.toml avec l'éditeur de texte par défaut de Windows."""
         config_path = os.path.join(BASE_DIR, "config.toml")
 
-        # Fallback sur config_2.toml s'il existe (pour coller aux fichiers actuels)
-        if not os.path.exists(config_path) and os.path.exists(
-            os.path.join(BASE_DIR, "config.toml")
-        ):
-            config_path = os.path.join(BASE_DIR, "config.toml")
-
         if os.path.exists(config_path):
             try:
                 os.startfile(config_path)

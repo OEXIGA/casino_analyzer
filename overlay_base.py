@@ -1,14 +1,14 @@
 """
-overlay_base.py — Module commun aux deux analyseurs Casino.
+overlay_base.py — Module UI commun aux deux analyseurs Casino.
 
 Centralise :
   • _enable_dpi_awareness()          — DPI natif Windows
   • exclude_from_capture(win)         — WDA_EXCLUDEFROMCAPTURE
-  • load_config()                     — Lecture de config.toml
+  • load_config() / build_zone_specs()— Lecture complète de config.toml
   • OverlayApp                        — Classe de base Tkinter (fenêtre flottante,
                                           transparence, drag-and-drop, exclusion capture,
                                           calibration zones, file d'attente thread-safe)
-  • ZoneCalibrationWindow               — Fenêtre de calibration générique
+  • ZoneCalibrationWindow             — Fenêtre de calibration générique (via ScreenCapture)
 """
 
 import ctypes
@@ -19,8 +19,9 @@ import threading
 import time
 import tkinter as tk
 
-import numpy as np
-from PIL import Image, ImageDraw, ImageGrab, ImageTk
+from PIL import Image, ImageDraw, ImageTk
+
+from vision import ScreenCapture
 
 # ==============================================================================
 # Configuration TOML
@@ -31,10 +32,11 @@ CONFIG_FILE = os.path.join(BASE_DIR, "config.toml")
 
 
 def load_config() -> dict:
-    """Charge config.toml et retourne un dictionnaire plat avec des valeurs par défaut."""
+    """Charge config.toml et retourne un dictionnaire complet avec des valeurs par défaut."""
     cfg = {
         'scan_interval_ms': 250,
         'ocr_confidence_threshold': 0.45,
+        'suit_match_threshold': 0.45,
         'use_mss': True,
         'blackjack': {
             'log_file': 'detections.log',
@@ -51,6 +53,10 @@ def load_config() -> dict:
             'window_position': '+40+40',
             'num_opponents': 1,
             'n_sims': 2500,
+            'risk_profile': 'prudent',
+            'allow_all_in': True,
+            'all_in_min_equity': 88.0,
+            'all_in_max_spr': 1.8,
         },
         'colors': {
             'stand': '#15803d',
@@ -58,12 +64,17 @@ def load_config() -> dict:
             'double': '#b45309',
             'split': '#7e22ce',
             'bust': '#b91c1c',
+            'all_in': '#9333ea',
             'raise_fort': '#15803d',
             'raise': '#b45309',
             'call': '#1d4ed8',
             'check': '#0f766e',
             'fold': '#991b1b',
             'default': '#1e293b',
+        },
+        'zones': {
+            'blackjack': {},
+            'poker': {},
         },
     }
     if not os.path.exists(CONFIG_FILE):
@@ -72,24 +83,39 @@ def load_config() -> dict:
         import tomllib  # Python 3.11+
         with open(CONFIG_FILE, 'rb') as f:
             data = tomllib.load(f)
-        for section in ('general', 'blackjack', 'poker', 'capture', 'colors'):
-            if section in data:
-                if section == 'general':
-                    cfg['scan_interval_ms'] = data[section].get('scan_interval_ms', 250)
-                    cfg['ocr_confidence_threshold'] = data[section].get('ocr_confidence_threshold', 0.45)
-                elif section == 'capture':
-                    cfg['use_mss'] = data[section].get('use_mss', True)
-                else:
-                    for k, v in data[section].items():
-                        if section in cfg and isinstance(cfg[section], dict):
-                            cfg[section][k] = v
+
+        if 'general' in data:
+            cfg['scan_interval_ms'] = int(data['general'].get('scan_interval_ms', cfg['scan_interval_ms']))
+            cfg['ocr_confidence_threshold'] = float(data['general'].get('ocr_confidence_threshold', cfg['ocr_confidence_threshold']))
+            cfg['suit_match_threshold'] = float(data['general'].get('suit_match_threshold', cfg['suit_match_threshold']))
+        if 'capture' in data:
+            cfg['use_mss'] = bool(data['capture'].get('use_mss', cfg['use_mss']))
+        for section in ('blackjack', 'poker', 'colors'):
+            if section in data and isinstance(data[section], dict):
+                cfg[section].update(data[section])
+        if 'zones' in data and isinstance(data['zones'], dict):
+            for sub in ('blackjack', 'poker'):
+                if sub in data['zones'] and isinstance(data['zones'][sub], dict):
+                    cfg['zones'][sub].update(data['zones'][sub])
     except Exception:
         pass
     return cfg
 
 
+def build_zone_specs(base_specs: dict, zone_cfg: dict | None) -> dict:
+    """Applique les labels et couleurs personnalisés de [zones.*] sur base_specs."""
+    if not zone_cfg:
+        return dict(base_specs)
+    resolved = {}
+    for key, (label, color, fracs) in base_specs.items():
+        new_label = str(zone_cfg.get(f"{key}_label", label))
+        new_color = str(zone_cfg.get(f"{key}_color", color))
+        resolved[key] = (new_label, new_color, fracs)
+    return resolved
+
+
 # ==============================================================================
-# DPI Awareness
+# DPI Awareness & Exclusion de capture Windows
 # ==============================================================================
 
 def _enable_dpi_awareness() -> None:
@@ -106,10 +132,6 @@ def _enable_dpi_awareness() -> None:
 _enable_dpi_awareness()
 
 
-# ==============================================================================
-# Exclusion de capture Windows
-# ==============================================================================
-
 def exclude_from_capture(win) -> bool:
     """Rend une fenêtre invisible pour la capture d'écran Windows (WDA_EXCLUDEFROMCAPTURE)."""
     try:
@@ -125,46 +147,7 @@ def exclude_from_capture(win) -> bool:
 
 
 # ==============================================================================
-# Capture d'écran unifiée (mss ou PIL)
-# ==============================================================================
-
-class ScreenCapture:
-    """Abstraction de capture d'écran : mss (rapide) ou PIL.ImageGrab (fallback)."""
-
-    def __init__(self, use_mss: bool = True):
-        self._use_mss = use_mss and ScreenCapture._has_mss()
-        self._mss_instance = None
-
-    @staticmethod
-    def _has_mss() -> bool:
-        try:
-            import mss  # noqa: F401
-            return True
-        except ImportError:
-            return False
-
-    def grab(self) -> Image.Image:
-        """Capture l'écran complet et retourne une PIL Image RGB."""
-        if self._use_mss:
-            return self._grab_mss()
-        return ImageGrab.grab()
-
-    def _grab_mss(self) -> Image.Image:
-        try:
-            import mss
-            if self._mss_instance is None:
-                self._mss_instance = mss.mss()
-            monitor = self._mss_instance.monitors[0]  # écran principal
-            raw = self._mss_instance.grab(monitor)
-            img = Image.frombytes('RGB', (raw.width, raw.height), raw.tobytes('raw', 'BGRX'))
-            return img
-        except Exception:
-            # Fallback vers PIL si mss échoue
-            return ImageGrab.grab()
-
-
-# ==============================================================================
-# Gestion des zones JSON
+# Gestion des zones JSON & Journalisation
 # ==============================================================================
 
 def load_zones_from_file(filepath: str, zone_keys: list[str]) -> dict:
@@ -197,10 +180,6 @@ def save_zones_to_file(filepath: str, zones: dict, zone_keys: list[str]) -> None
         pass
 
 
-# ==============================================================================
-# Journalisation
-# ==============================================================================
-
 def append_log(log_file: str, line: str, max_lines: int = 500) -> None:
     """Ajoute une ligne au fichier de log (tronqué à max_lines)."""
     try:
@@ -222,23 +201,7 @@ def append_log(log_file: str, line: str, max_lines: int = 500) -> None:
 # ==============================================================================
 
 class ZoneCalibrationWindow(tk.Toplevel):
-    """
-    Fenêtre de calibration générique pour tracer des zones sur un instantané figé.
-
-    Parameters
-    ----------
-    parent_app : OverlayApp
-        L'application parente (doit avoir .root, .zones, ._auto_running, ._set_running,
-        ._reset_detection_state, ._on_calibration_closed, ._apply_capture_exclusion).
-    zone_specs : dict
-        {key: (label, color_hex, default_fracs)} — spécifie chaque zone à calibrer.
-    title : str
-        Titre de la fenêtre.
-    window_size : tuple[int, int]
-        Dimensions initiales de la fenêtre.
-    save_zones_fn : callable
-        Fonction de sauvegarde des zones.
-    """
+    """Fenêtre de calibration générique pour tracer des zones sur un instantané figé."""
 
     def __init__(self, parent_app, zone_specs: dict, title: str = "Calibration",
                  window_size: tuple[int, int] = (1040, 700), save_zones_fn=None):
@@ -291,7 +254,6 @@ class ZoneCalibrationWindow(tk.Toplevel):
             bg='#444', fg='white', font=('Segoe UI', 9),
         ).pack(side=tk.RIGHT, padx=2)
 
-        # Boutons de zone dynamiques (ordre inverse pour que le premier soit à droite)
         for key, (label, color, _fracs) in self._zone_specs.items():
             tk.Button(
                 toolbar, text=label,
@@ -321,7 +283,8 @@ class ZoneCalibrationWindow(tk.Toplevel):
     def _sync_zones(self):
         self.app.zones = dict(self.zones)
         self._save_zones_fn(self.zones)
-        self.app.detector.reset_cache()
+        if self.app.detector is not None:
+            self.app.detector.reset_cache()
         self._render_frozen_snapshot()
 
     def _on_canvas_press(self, event):
@@ -402,7 +365,7 @@ class ZoneCalibrationWindow(tk.Toplevel):
                 self.app.root.withdraw()
             self.app.root.update_idletasks()
             time.sleep(0.12)
-            self._raw_screenshot = ImageGrab.grab()
+            self._raw_screenshot = self.app._screen_capture.grab()
         except Exception as e:
             self.status_label.config(text=f"Erreur capture : {e}", fg='#e94560')
         finally:
@@ -441,45 +404,39 @@ class OverlayApp:
     """
     Classe de base pour une application popup flottante Tkinter.
 
-    Centralise :
-      • Création de la fenêtre (overrideredirect, topmost, alpha)
-      • Drag-and-drop
-      • Exclusion de capture Windows
-      • File d'attente thread-safe pour les résultats d'analyse
-      • Calibration des zones
-      • Boucle de capture automatique
-
-    Les sous-classes doivent :
-      1. Appeler super().__init__(config, zone_specs, ...) dans __init__
-      2. Implémenter _build_extra_ui() pour ajouter des widgets spécifiques
-      3. Implémenter _handle_detection_result(res) pour traiter les résultats
-      4. Appeler self.run() pour lancer mainloop
+    Centralise la fenêtre (overrideredirect, topmost, alpha), le drag-and-drop,
+    l'exclusion de capture Windows, la file thread-safe, la calibration des zones
+    et la boucle de capture automatique.
     """
 
-    def __init__(self, config: dict | None = None, zone_specs: dict | None = None,
-                 action_colors: dict | None = None, title: str = "Casino Analyzer",
-                 window_size: tuple[int, int] = (1040, 700)):
+    def __init__(
+        self,
+        config: dict | None = None,
+        zone_specs: dict | None = None,
+        action_colors: dict | None = None,
+        title: str = "Casino Analyzer",
+        window_size: tuple[int, int] = (1040, 700),
+        app_section: str = 'blackjack',
+    ):
         self._config = config or load_config()
         self._zone_specs = zone_specs or {}
-        self._action_colors = action_colors or {'default': '#1e293b'}
+        self._action_colors = action_colors or {None: '#1e293b', 'default': '#1e293b'}
         self._title = title
         self._window_size = window_size
+        self._app_section = app_section
 
-        # Fenêtre principale
+        section_cfg = self._config.get(app_section, {})
+        alpha = float(section_cfg.get('alpha', 0.93))
+        pos = str(section_cfg.get('window_position', '+40+40'))
+
         self.root = tk.Tk()
         self.root.overrideredirect(True)
         self.root.attributes('-topmost', True)
-        alpha = self._config.get('blackjack', {}).get('alpha', 0.93)
-        if 'poker' in self._config:
-            alpha = self._config['poker'].get('alpha', 0.95)
         self.root.attributes('-alpha', alpha)
-        pos = self._config.get('blackjack', {}).get('window_position', '+40+40')
-        if 'poker' in self._config:
-            pos = self._config['poker'].get('window_position', '+40+40')
         self.root.geometry(pos)
 
         self._drag_offset = (0, 0)
-        self.detector = None  # À définir dans la sous-classe
+        self.detector = None
         self.zones: dict = {}
         self.calibration_window: ZoneCalibrationWindow | None = None
         self._capture_excluded = False
@@ -489,28 +446,24 @@ class OverlayApp:
         self._poll_after_id: str | None = None
         self._result_queue: queue.SimpleQueue = queue.SimpleQueue()
 
-        # Capture d'écran
-        use_mss = self._config.get('use_mss', True)
+        use_mss = bool(self._config.get('use_mss', True))
         self._screen_capture = ScreenCapture(use_mss=use_mss)
 
-                # Hook : la sous-classe peut créer ses variables Tkinter ici (root existe déjà)
         self._init_vars()
-
-        # Construction UI
         self._build_ui()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(80, self._apply_capture_exclusion)
-        self.root.after(150, self._auto_capture_tick)
+        self._auto_after_id = self.root.after(150, self._auto_capture_tick)
         self._poll_after_id = self.root.after(40, self._drain_result_queue)
 
     def _init_vars(self):
-        """Hook : les sous-classes créent ici leurs variables Tkinter (root existe déjà)."""
+        """Hook : les sous-classes créent ici leurs variables Tkinter et détecteurs."""
         pass
 
     # ------------------------------------------------------------------ UI
 
     def _build_ui(self):
-        bg = self._action_colors.get('default', '#1e293b')
+        bg = self._action_colors.get(None, self._action_colors.get('default', '#1e293b'))
         self.root.configure(bg=bg)
         self.box = tk.Frame(
             self.root, bg=bg, bd=2, relief=tk.RIDGE,
@@ -535,14 +488,12 @@ class OverlayApp:
         )
         self.pause_btn.pack(side=tk.RIGHT, padx=2)
 
-        # Widget d'action principal (à personnaliser dans la sous-classe)
         self.action_label = tk.Label(
             self.box, text="--", font=('Segoe UI', 24, 'bold'),
-            fg='white', bg=bg, padx=24, pady=10,
+            fg='white', bg=bg, padx=24, pady=8,
         )
-        self.action_label.pack()
+        self.action_label.pack(fill=tk.X)
 
-        # Hook pour les sous-classes
         self._build_extra_ui()
 
         for widget in self._all_drag_widgets():
@@ -616,7 +567,7 @@ class OverlayApp:
             self._auto_after_id = None
         if self.root.winfo_exists():
             self.pause_btn.config(text='\u23f8' if running else '\u25b6')
-            if running:
+            if running and self._auto_after_id is None:
                 self._auto_capture_tick()
 
     def _on_calibration_closed(self, resume: bool):
@@ -638,15 +589,16 @@ class OverlayApp:
             )
 
     def _save_zones(self, zones: dict) -> None:
-        """Sauvegarde les zones (override dans la sous-classe si nécessaire)."""
+        """Sauvegarde les zones (override dans la sous-classe)."""
         pass
 
     # ------------------------------------------------------------------ Auto-capture loop
 
     def _auto_capture_tick(self):
         if not self._auto_running or not self.root.winfo_exists():
+            self._auto_after_id = None
             return
-        if not self._auto_scan_busy:
+        if not self._auto_scan_busy and self.detector is not None:
             try:
                 screenshot = self._mask_own_windows(self._screen_capture.grab())
                 self._auto_scan_busy = True
@@ -659,7 +611,7 @@ class OverlayApp:
                 self._auto_scan_busy = False
         if self._auto_running:
             self._auto_after_id = self.root.after(
-                self._config.get('scan_interval_ms', 250),
+                int(self._config.get('scan_interval_ms', 250)),
                 self._auto_capture_tick,
             )
 

@@ -7,6 +7,12 @@
 scan_interval_ms = 250
 # Seuil minimal de confiance OCR pour retenir une détection
 ocr_confidence_threshold = 0.45
+# Seuil minimal de corrélation OpenCV pour valider une enseigne (template matching)
+suit_match_threshold = 0.45
+
+[capture]
+# Utiliser mss (plus rapide) plutôt que PIL.ImageGrab.grab()
+use_mss = true
 
 [blackjack]
 log_file = "detections.log"
@@ -23,10 +29,14 @@ alpha = 0.95
 window_position = "+40+40"
 num_opponents = 1
 n_sims = 2500
-
-[capture]
-# Utiliser mss (plus rapide) plutôt que PIL.ImageGrab.grab()
-use_mss = true
+# Profil de risque : "prudent", "equilibre", "agressif"
+risk_profile = "prudent"
+# Autoriser ou non les recommandations ALL-IN (sinon plafonné à RAISE FORT)
+allow_all_in = true
+# Équité minimale (%) pour un ALL-IN post-flop avec main très forte
+all_in_min_equity = 88.0
+# SPR maximal (tapis effectif / pot) pour envisager un ALL-IN short-stack / pot-committed
+all_in_max_spr = 1.8
 
 [colors]
 stand = "#15803d"
@@ -34,6 +44,7 @@ hit = "#1d4ed8"
 double = "#b45309"
 split = "#7e22ce"
 bust = "#b91c1c"
+all_in = "#9333ea"
 raise_fort = "#15803d"
 raise = "#b45309"
 call = "#1d4ed8"
@@ -42,14 +53,14 @@ fold = "#991b1b"
 default = "#1e293b"
 
 [zones.blackjack]
-# Spécifications par défaut des zones Blackjack (fractions 0..1)
+# Spécifications par défaut des zones Blackjack
 dealer_label = "Croupier"
 dealer_color = "#f5c518"
 player_label = "Joueur"
 player_color = "#0f9b0f"
 
 [zones.poker]
-# Spécifications par défaut des zones Poker (fractions 0..1)
+# Spécifications par défaut des zones Poker
 player_label = "Joueur (2 cartes)"
 player_color = "#0f9b0f"
 board_label = "Tableau (5 cartes)"
@@ -60,3 +71,7 @@ pot_label = "Pot"
 pot_color = "#22c55e"
 actions_label = "Boutons Action"
 actions_color = "#38bdf8"
+player_stack_label = "Tapis Joueur"
+player_stack_color = "#a855f7"
+opponent_stacks_label = "Tapis Adv."
+opponent_stacks_color = "#f97316"
