@@ -36,7 +36,7 @@ def load_config() -> dict:
     cfg = {
         'scan_interval_ms': 250,
         'ocr_confidence_threshold': 0.45,
-        'suit_match_threshold': 0.45,
+        'suit_match_threshold': 0.38,
         'use_mss': True,
         'blackjack': {
             'log_file': 'detections.log',
@@ -224,17 +224,19 @@ class ZoneCalibrationWindow(tk.Toplevel):
         self._screen_size: tuple[int, int] = (1, 1)
         self._raw_screenshot: Image.Image | None = None
         self._photo: ImageTk.PhotoImage | None = None
+        self._zone_buttons: dict[str, tk.Button] = {}
 
         self._build_ui()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(40, self._take_clean_snapshot)
 
     def _build_ui(self):
-        toolbar = tk.Frame(self, bg='#16213e')
-        toolbar.pack(fill=tk.X, padx=5, pady=5)
+        # Ligne 1 : commandes principales et état discret
+        cmd_bar = tk.Frame(self, bg='#16213e')
+        cmd_bar.pack(fill=tk.X, padx=5, pady=(5, 2))
         self.status_label = tk.Label(
-            toolbar,
-            text="Instantané figé : tracez les zones puis Validez",
+            cmd_bar,
+            text="",
             font=('Segoe UI', 9, 'bold'),
             fg='#f5c518',
             bg='#16213e',
@@ -242,24 +244,41 @@ class ZoneCalibrationWindow(tk.Toplevel):
         self.status_label.pack(side=tk.LEFT, padx=8)
 
         tk.Button(
-            toolbar, text="\u2714 Valider & Fermer", command=self._validate_and_close,
+            cmd_bar, text="\u2714 Valider & Fermer", command=self._validate_and_close,
             bg='#0f9b0f', fg='white', font=('Segoe UI', 9, 'bold'),
         ).pack(side=tk.RIGHT, padx=3)
         tk.Button(
-            toolbar, text="\U0001f504 Actualiser", command=self._take_clean_snapshot,
+            cmd_bar, text="\U0001f504 Actualiser", command=self._take_clean_snapshot,
             bg='#2a4a6a', fg='white', font=('Segoe UI', 9),
         ).pack(side=tk.RIGHT, padx=2)
         tk.Button(
-            toolbar, text="Effacer zones", command=self._clear_zones,
+            cmd_bar, text="Effacer zones", command=self._clear_zones,
             bg='#444', fg='white', font=('Segoe UI', 9),
         ).pack(side=tk.RIGHT, padx=2)
 
-        for key, (label, color, _fracs) in self._zone_specs.items():
-            tk.Button(
-                toolbar, text=label,
+        # Ligne 2 : grille dédiée pour que tous les boutons de recadrage restent accessibles
+        zones_bar = tk.Frame(self, bg='#16213e')
+        zones_bar.pack(fill=tk.X, padx=5, pady=(0, 5))
+        self.zones_bar = zones_bar
+        self._zone_buttons.clear()
+
+        max_cols = 4
+        n_zones = len(self._zone_specs)
+        num_cols = max(1, min(n_zones, max_cols))
+        for col_idx in range(num_cols):
+            zones_bar.grid_columnconfigure(col_idx, weight=1, uniform='zonecol')
+
+        for idx, (key, (label, color, _fracs)) in enumerate(self._zone_specs.items()):
+            r = idx // max_cols
+            c = idx % max_cols
+            btn = tk.Button(
+                zones_bar, text=label,
                 command=lambda k=key: self._begin_zone_draw(k),
                 bg=color, fg='white', font=('Segoe UI', 9, 'bold'),
-            ).pack(side=tk.RIGHT, padx=2)
+                bd=1, relief=tk.RAISED, cursor='hand2',
+            )
+            btn.grid(row=r, column=c, sticky='ew', padx=3, pady=2)
+            self._zone_buttons[key] = btn
 
         self.canvas = tk.Canvas(
             self, bg='#0d1117', cursor='crosshair',
@@ -270,15 +289,25 @@ class ZoneCalibrationWindow(tk.Toplevel):
         self.canvas.bind('<B1-Motion>', self._on_canvas_drag)
         self.canvas.bind('<ButtonRelease-1>', self._on_canvas_release)
 
+    def _highlight_zone_button(self, active_key: str | None):
+        for key, btn in self._zone_buttons.items():
+            if key == active_key:
+                btn.config(relief=tk.SUNKEN, bd=3)
+            else:
+                btn.config(relief=tk.RAISED, bd=1)
+
     def _begin_zone_draw(self, mode: str):
         self._draw_mode = mode
+        self._highlight_zone_button(mode)
         label = self._zone_specs[mode][0]
-        self.status_label.config(text=f"Tracez le rectangle {label}...", fg='#f5c518')
+        self.status_label.config(text=f"Tracer : {label}", fg='#f5c518')
 
     def _clear_zones(self):
+        self._draw_mode = None
+        self._highlight_zone_button(None)
         self.zones = {key: None for key in self._zone_specs}
         self._sync_zones()
-        self.status_label.config(text="Zones réinitialisées (mode auto)", fg='#0f9b0f')
+        self.status_label.config(text="Zones réinitialisées", fg='#0f9b0f')
 
     def _sync_zones(self):
         self.app.zones = dict(self.zones)
@@ -313,7 +342,9 @@ class ZoneCalibrationWindow(tk.Toplevel):
             self._drag_rect_id = None
         mode = self._draw_mode
         self._draw_mode = None
+        self._highlight_zone_button(None)
         if abs(x1 - x0) < 12 or abs(y1 - y0) < 12:
+            self.status_label.config(text="", fg='#94a3b8')
             return
         ratio = self._capture_ratio or 1.0
         sw, sh = self._screen_size
@@ -325,14 +356,14 @@ class ZoneCalibrationWindow(tk.Toplevel):
         )
         self._sync_zones()
         label = self._zone_specs[mode][0]
-        self.status_label.config(text=f"Zone {label} enregistrée", fg='#0f9b0f')
+        self.status_label.config(text=f"{label} enregistrée", fg='#0f9b0f')
 
     def _render_frozen_snapshot(self):
         if self._raw_screenshot is None:
             return
         w, h = self._raw_screenshot.size
         self._screen_size = (w, h)
-        ratio = min(980 / w, 580 / h, 1.0)
+        ratio = min(1020 / w, 540 / h, 1.0)
         self._capture_ratio = ratio
         img = (
             self._raw_screenshot.resize((int(w * ratio), int(h * ratio)), Image.LANCZOS)
@@ -377,10 +408,7 @@ class ZoneCalibrationWindow(tk.Toplevel):
                 self.app._apply_capture_exclusion()
         if self._raw_screenshot is not None and self.winfo_exists():
             self._render_frozen_snapshot()
-            self.status_label.config(
-                text=f"Instantané propre ({self._screen_size[0]}x{self._screen_size[1]}) — Tracez puis Validez",
-                fg='#0f9b0f',
-            )
+            self.status_label.config(text="", fg='#94a3b8')
 
     def _validate_and_close(self):
         self._sync_zones()

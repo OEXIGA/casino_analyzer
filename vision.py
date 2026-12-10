@@ -185,8 +185,11 @@ def preprocess_ui_crop(rgb_arr: np.ndarray) -> np.ndarray:
 
 class SuitTemplateMatcher:
     """
-    Identifie l'enseigne (♠ ♥ ♦ ♣) d'une carte via cv2.matchTemplate multi-échelles
-    sur le canal de contraste minimal (min(R, G, B)) et filtrage par couleur d'encre.
+    Identifie l'enseigne (♠ ♥ ♦ ♣) d'une carte via les templates de templates/ :
+      1. Recadrage sur la zone blanche réelle de la carte (ignore le tapis adjacent)
+      2. Classification couleur (p95 encre sur rang + petit pip + grand pip, support 4 couleurs)
+      3. Extraction par composantes connexes avec seuillage Otsu serré (sans halo d'anti-aliasing)
+      4. Score combiné : corrélation TM_CCOEFF_NORMED + IoU Otsu + profil de largeur supérieur
     """
 
     SUIT_FILES = {
@@ -196,10 +199,43 @@ class SuitTemplateMatcher:
         '♣': 'trefle.png',
     }
 
-    def __init__(self, templates_dir: str = DEFAULT_TEMPLATES_DIR, threshold: float = 0.45):
+    def __init__(self, templates_dir: str = DEFAULT_TEMPLATES_DIR, threshold: float = 0.38):
         self.threshold = float(threshold)
-        self.templates: dict[str, np.ndarray] = {}
+        self.templates: dict[str, dict] = {}
         self._load_templates(templates_dir)
+
+    @staticmethod
+    def _place_centered(gray_crop: np.ndarray, canvas_size: int, max_side: int) -> np.ndarray:
+        h, w = gray_crop.shape[:2]
+        scale = max_side / max(1, h, w)
+        nh = max(2, int(round(h * scale)))
+        nw = max(2, int(round(w * scale)))
+        interp = cv2.INTER_AREA if max(nh, nw) < max(h, w) else cv2.INTER_CUBIC
+        resized = cv2.resize(gray_crop, (nw, nh), interpolation=interp)
+        canvas = np.full((canvas_size, canvas_size), 255, dtype=np.uint8)
+        y0 = (canvas_size - nh) // 2
+        x0 = (canvas_size - nw) // 2
+        canvas[y0:y0 + nh, x0:x0 + nw] = resized
+        return canvas
+
+    @staticmethod
+    def _compute_width_profile(gray_crop: np.ndarray, n_bins: int = 16) -> tuple[np.ndarray, float]:
+        """Calcule le profil vertical de largeur d'enveloppe normalisé et le ratio Otsu serré."""
+        otsu_thr, _ = cv2.threshold(gray_crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        mask = (gray_crop < otsu_thr).astype(np.uint8)
+        ys, xs = np.where(mask > 0)
+        if len(xs) < 4:
+            return np.zeros(n_bins, dtype=np.float32), 1.0
+        sub = mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        sh, sw = sub.shape
+        rs = cv2.resize(sub.astype(np.float32), (32, n_bins), interpolation=cv2.INTER_LINEAR)
+        prof = np.zeros(n_bins, dtype=np.float32)
+        for r in range(n_bins):
+            cols = np.where(rs[r] >= 0.45)[0]
+            if len(cols):
+                prof[r] = float(cols.max() - cols.min() + 1) / 32.0
+        max_w = max(0.05, float(prof.max()))
+        return prof / max_w, sw / max(1.0, float(sh))
 
     def _load_templates(self, templates_dir: str) -> None:
         for suit, filename in self.SUIT_FILES.items():
@@ -219,87 +255,224 @@ class SuitTemplateMatcher:
             else:
                 gray = np.min(raw[:, :, :3], axis=2)
 
-            # Recadrage serré sur le symbole (suppression des marges blanches) + 1 px de marge
-            ys, xs = np.where(gray < 225)
+            # Recadrage serré sur le noyau Otsu du symbole + 1 px de marge
+            otsu_raw, _ = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            ys, xs = np.where(gray < otsu_raw)
             if len(xs) >= 4 and len(ys) >= 4:
                 y0, y1 = max(0, int(ys.min()) - 1), min(gray.shape[0], int(ys.max()) + 2)
                 x0, x1 = max(0, int(xs.min()) - 1), min(gray.shape[1], int(xs.max()) + 2)
                 gray = gray[y0:y1, x0:x1]
 
             norm = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-            self.templates[suit] = norm
+            wp, aspect = self._compute_width_profile(norm)
+            jump = float(np.mean(wp[6:9]) - np.mean(wp[2:5]))
+            sq_gray = self._place_centered(norm, canvas_size=28, max_side=24)
+            otsu_thr, _ = cv2.threshold(sq_gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            sq_bin = sq_gray < otsu_thr
+            self.templates[suit] = {
+                'raw': norm,
+                'aspect': aspect,
+                'wp': wp,
+                'jump': jump,
+                'sq_gray': sq_gray,
+                'sq_bin': sq_bin,
+            }
 
-    def _classify_ink_candidates(
-        self, patch: np.ndarray, ink_mask: np.ndarray
-    ) -> tuple[tuple[str, ...], bool]:
-        if int(np.sum(ink_mask)) < 4:
-            return ('♠', '♥', '♦', '♣'), False
-        ink_px = patch[ink_mask].astype(np.float32)
-        r = ink_px[:, 0]
-        g = ink_px[:, 1]
-        b = ink_px[:, 2]
-        red_diff = float(np.mean(r - np.maximum(g, b)))
-        green_diff = float(np.mean(g - np.maximum(r, b)))
-        blue_diff = float(np.mean(b - np.maximum(r, g)))
+    @staticmethod
+    def _trim_to_white_card(sub_rgb: np.ndarray) -> np.ndarray:
+        """Élimine les bordures de tapis sombre autour d'une carte blanche."""
+        if sub_rgb.size == 0 or sub_rgb.shape[0] < 5 or sub_rgb.shape[1] < 5:
+            return sub_rgb
+        for thr in (155, 125):
+            is_card = (sub_rgb[:, :, 0] > thr) & (sub_rgb[:, :, 1] > thr) & (sub_rgb[:, :, 2] > thr)
+            r_in = np.where(np.sum(is_card, axis=1) >= max(3, int(sub_rgb.shape[1] * 0.20)))[0]
+            c_in = np.where(np.sum(is_card, axis=0) >= max(3, int(sub_rgb.shape[0] * 0.20)))[0]
+            if len(r_in) >= 5 and len(c_in) >= 5:
+                return sub_rgb[r_in.min():r_in.max() + 1, c_in.min():c_in.max() + 1]
+        return sub_rgb
 
-        if red_diff >= 30.0:
-            return ('♥', '♦'), True
-        if green_diff >= 35.0:
-            return ('♣',), True
-        if blue_diff >= 55.0:
-            return ('♦',), True
-        return ('♠', '♣'), (red_diff < 12.0)
+    @staticmethod
+    def _measure_ink_color(sub_rgb: np.ndarray) -> tuple[float, float, float]:
+        """Retourne (p95_rouge, p95_vert, p95_bleu) sur les pixels d'encre d'une zone carte."""
+        if sub_rgb.size == 0:
+            return 0.0, 0.0, 0.0
+        arr = sub_rgb.astype(np.float32)
+        min_ch = np.min(arr, axis=2)
+        bg = float(np.percentile(min_ch, 90))
+        if bg < 120.0:
+            return 0.0, 0.0, 0.0
+        ink = min_ch < min(215.0, bg - 18.0)
+        if int(np.sum(ink)) < 3:
+            return 0.0, 0.0, 0.0
+        px = arr[ink]
+        r, g, b = px[:, 0], px[:, 1], px[:, 2]
+        return (
+            float(np.percentile(r - np.maximum(g, b), 95)),
+            float(np.percentile(g - np.maximum(r, b), 95)),
+            float(np.percentile(b - np.maximum(r, g), 95)),
+        )
 
-    def _estimate_ink_height(self, ink_mask: np.ndarray, bh: float) -> int | None:
-        num_labels, _, stats, centroids = cv2.connectedComponentsWithStats(ink_mask.astype(np.uint8))
+    @staticmethod
+    def _extract_pip_crop(
+        card_rgb: np.ndarray,
+        min_h: int,
+        max_h: int,
+        avoid_top_bleed: bool = True,
+    ) -> tuple[np.ndarray, float] | None:
+        """Extrait le symbole d'enseigne le mieux centré sur la zone carte."""
+        if card_rgb.size == 0:
+            return None
+        h, w = card_rgb.shape[:2]
+        if h < max(6, min_h) or w < 5:
+            return None
+
+        min_ch = np.min(card_rgb, axis=2).astype(np.uint8)
+        bg = float(np.percentile(min_ch, 90))
+        if bg < 120.0:
+            return None
+
+        otsu_thr, _ = cv2.threshold(min_ch, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        thr = min(215.0, bg - 18.0, float(otsu_thr) + 4.0)
+        ink_mask = (min_ch.astype(np.float32) < thr).astype(np.uint8)
+
+        num_labels, _, stats, centroids = cv2.connectedComponentsWithStats(ink_mask)
         if num_labels <= 1:
             return None
-        ph, pw = ink_mask.shape
-        center_x, center_y = pw * 0.5, ph * 0.45
-        best_h = None
-        best_dist = float('inf')
+
+        candidates: list[tuple[bool, float, int, int, int, int]] = []
+        center_x, center_y = w * 0.5, h * 0.45
         for idx in range(1, num_labels):
             area = int(stats[idx, cv2.CC_STAT_AREA])
+            x = int(stats[idx, cv2.CC_STAT_LEFT])
+            y = int(stats[idx, cv2.CC_STAT_TOP])
             cw = int(stats[idx, cv2.CC_STAT_WIDTH])
             ch = int(stats[idx, cv2.CC_STAT_HEIGHT])
-            if area < 10 or ch < max(5, int(0.30 * bh)) or ch > int(1.80 * bh) or cw > int(1.80 * bh):
+            if area < 10 or ch < min_h or ch > max_h or cw < 4 or cw > int(max_h * 1.45):
+                continue
+            if cw >= w - 1 and ch >= h - 1:
+                continue
+            aspect = cw / max(1.0, float(ch))
+            if not (0.45 <= aspect <= 1.55):
                 continue
             cx, cy = centroids[idx]
-            dist = (cx - center_x) ** 2 + (cy - center_y) ** 2
-            if dist < best_dist:
-                best_dist = dist
-                best_h = ch
-        return best_h
+            dist = float((cx - center_x) ** 2 + (cy - center_y) ** 2)
+            candidates.append((y == 0, dist, x, y, cw, ch))
 
-    def _match_candidates(
+        if not candidates:
+            return None
+
+        if avoid_top_bleed:
+            non_top = [c for c in candidates if not c[0]]
+            if non_top:
+                candidates = non_top
+
+        _, _, x, y, cw, ch = min(candidates, key=lambda c: c[1])
+        x0, y0 = max(0, x - 1), max(0, y - 1)
+        x1, y1 = min(w, x + cw + 1), min(h, y + ch + 1)
+        crop = min_ch[y0:y1, x0:x1]
+        norm = cv2.normalize(crop, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+        return norm, cw / max(1.0, float(ch))
+
+    def _score_pip_crop(
         self,
-        patch_norm: np.ndarray,
+        pip_norm: np.ndarray,
+        pip_aspect: float,
         candidates: tuple[str, ...],
-        target_heights: list[int],
-    ) -> tuple[str, float]:
-        best_suit = '?'
-        best_score = -1.0
-        ph, pw = patch_norm.shape
+    ) -> dict[str, float]:
+        canvas_32 = self._place_centered(pip_norm, canvas_size=32, max_side=24)
+        otsu_thr, _ = cv2.threshold(canvas_32, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        bin_32 = canvas_32 < otsu_thr
+        wp, otsu_aspect = self._compute_width_profile(pip_norm)
+        pip_jump = float(np.mean(wp[6:9]) - np.mean(wp[2:5]))
 
+        scores: dict[str, float] = {}
         for suit in candidates:
-            tmpl = self.templates.get(suit)
-            if tmpl is None:
+            tinfo = self.templates.get(suit)
+            if tinfo is None:
                 continue
+            res = cv2.matchTemplate(canvas_32, tinfo['sq_gray'], cv2.TM_CCOEFF_NORMED)
+            _, max_val, _, max_loc = cv2.minMaxLoc(res)
+            mx, my = max_loc
+            sub_bin = bin_32[my:my + 28, mx:mx + 28]
+            sq_bin = tinfo['sq_bin']
+            inter = int(np.sum(sub_bin & sq_bin))
+            union = int(np.sum(sub_bin | sq_bin))
+            bin_iou = inter / max(1, union)
+
+            wp_diff_all = float(np.mean(np.abs(wp - tinfo['wp'])))
+            wp_diff_upper = float(np.mean(np.abs(wp[2:8] - tinfo['wp'][2:8])))
+            wp_sim = 1.0 - (0.45 * wp_diff_all + 0.55 * wp_diff_upper)
+            jump_sim = max(0.0, 1.0 - abs(pip_jump - tinfo['jump']) * 2.0)
+            aspect_pen = 0.20 * abs(otsu_aspect - tinfo['aspect'])
+
+            scores[suit] = (
+                0.25 * float(max_val)
+                + 0.20 * float(bin_iou)
+                + 0.40 * wp_sim
+                + 0.15 * jump_sim
+                - aspect_pen
+            )
+        return scores
+
+    def _fallback_multiscale_scores(
+        self,
+        card_rgb: np.ndarray,
+        bh: float,
+        candidates: tuple[str, ...],
+    ) -> dict[str, float]:
+        if card_rgb.size == 0:
+            return {}
+        patch_min = np.min(card_rgb, axis=2)
+        bg_val = float(np.percentile(patch_min, 90))
+        if bg_val < 120.0:
+            return {}
+        lo = float(np.min(patch_min))
+        denom = max(1.0, bg_val - lo)
+        patch_norm = np.clip((patch_min.astype(np.float32) - lo) * (255.0 / denom), 0, 255).astype(np.uint8)
+        ph, pw = patch_norm.shape
+        heights = sorted({int(round(bh * s)) for s in (0.55, 0.70, 0.85, 1.00, 1.18) if 7 <= int(round(bh * s)) <= ph})
+        scores: dict[str, float] = {}
+        for suit in candidates:
+            tinfo = self.templates.get(suit)
+            if tinfo is None:
+                continue
+            tmpl = tinfo['raw']
             th, tw = tmpl.shape
-            for target_h in target_heights:
-                if target_h < 7 or target_h > ph:
-                    continue
-                target_w = max(5, int(round(tw * (target_h / th))))
+            best = -1.0
+            for target_h in heights:
+                target_w = max(5, int(round(tw * (target_h / max(1, th)))))
                 if target_w > pw:
                     continue
                 interp = cv2.INTER_AREA if target_h < th else cv2.INTER_CUBIC
                 resized = cv2.resize(tmpl, (target_w, target_h), interpolation=interp)
                 res = cv2.matchTemplate(patch_norm, resized, cv2.TM_CCOEFF_NORMED)
                 _, max_val, _, _ = cv2.minMaxLoc(res)
-                if max_val > best_score:
-                    best_score = float(max_val)
-                    best_suit = suit
-        return best_suit, best_score
+                if max_val > best:
+                    best = float(max_val)
+            if best > -1.0:
+                scores[suit] = best
+        return scores
+
+    def _classify_candidates(
+        self,
+        rank_rgb: np.ndarray,
+        small_card: np.ndarray,
+        large_card: np.ndarray,
+    ) -> tuple[tuple[str, ...], bool]:
+        colors = [self._measure_ink_color(p) for p in (rank_rgb, small_card, large_card) if p.size > 0]
+        if not colors:
+            return ('♠', '♥', '♦', '♣'), False
+        max_red = max(c[0] for c in colors)
+        max_green = max(c[1] for c in colors)
+        max_blue = max(c[2] for c in colors)
+
+        if max_red >= 35.0:
+            return ('♥', '♦'), True
+        if max_green >= 38.0:
+            return ('♣',), True
+        if max_blue >= 50.0:
+            return ('♦',), True
+        return ('♠', '♣'), (max_red < 18.0)
 
     def detect_suit(
         self,
@@ -311,7 +484,7 @@ class SuitTemplateMatcher:
         ref_bh: float | None = None,
         threshold: float | None = None,
     ) -> str:
-        """Détecte l'enseigne située sous le rang via template matching multi-échelles."""
+        """Détecte l'enseigne via les templates (petit pip + grand pip + couleur d'encre)."""
         if not self.templates:
             return '?'
 
@@ -320,49 +493,73 @@ class SuitTemplateMatcher:
         h_img, w_img = rgb_arr.shape[:2]
         cx = 0.5 * (x0 + x1)
 
-        px0 = max(0, int(cx - 0.85 * bh))
-        px1 = min(w_img, int(cx + 0.85 * bh))
-        py0 = max(0, int(y0 + 0.72 * bh))
-        py1 = min(h_img, int(y0 + 2.65 * bh))
-        if px1 - px0 < 7 or py1 - py0 < 7:
-            return '?'
+        rank_rgb = np.clip(
+            rgb_arr[max(0, int(y0)):min(h_img, int(y1)), max(0, int(x0)):min(w_img, int(x1))],
+            0, 255,
+        ).astype(np.uint8)
 
-        patch = np.clip(rgb_arr[py0:py1, px0:px1], 0, 255).astype(np.uint8)
-        patch_min = np.min(patch, axis=2)
-        bg_val = float(np.percentile(patch_min, 90))
-        if bg_val < 130.0:
-            return '?'
+        # 1. Petit pip sous le rang, recadré sur le fond blanc de la carte
+        px0 = max(0, int(cx - 0.58 * bh))
+        px1 = min(w_img, int(cx + 0.58 * bh))
+        if (y1 - y0) > 1.75 * bh:
+            py0 = max(0, int(y0 + 1.02 * bh))
+        else:
+            py0 = max(0, int(max(y1 + 1, y0 + 0.96 * bh)))
+        py1 = min(h_img, int(y0 + 2.28 * bh))
+        small_raw = (
+            np.clip(rgb_arr[py0:py1, px0:px1], 0, 255).astype(np.uint8)
+            if (px1 - px0 >= 6 and py1 - py0 >= 6) else np.empty((0, 0, 3), dtype=np.uint8)
+        )
+        small_card = self._trim_to_white_card(small_raw)
 
-        ink_thr = min(210.0, bg_val - 28.0)
-        ink_mask = patch_min < ink_thr
-        if int(np.sum(ink_mask)) < 6:
-            ink_mask = patch_min < min(225.0, bg_val - 15.0)
-        if int(np.sum(ink_mask)) < 4:
-            return '?'
+        # 2. Grand pip central/bas-droite sur la carte active
+        lx0 = max(0, int(cx + 0.35 * bh))
+        lx1 = min(w_img, int(cx + 2.65 * bh))
+        ly0 = max(0, int(y0 + 1.75 * bh))
+        ly1 = min(h_img, int(y0 + 4.10 * bh))
+        large_raw = (
+            np.clip(rgb_arr[ly0:ly1, lx0:lx1], 0, 255).astype(np.uint8)
+            if (lx1 - lx0 >= 10 and ly1 - ly0 >= 10) else np.empty((0, 0, 3), dtype=np.uint8)
+        )
+        large_card = self._trim_to_white_card(large_raw)
 
-        lo = float(np.min(patch_min))
-        denom = max(1.0, bg_val - lo)
-        patch_norm = np.clip((patch_min.astype(np.float32) - lo) * (255.0 / denom), 0, 255).astype(np.uint8)
+        candidates, color_certain = self._classify_candidates(rank_rgb, small_card, large_card)
 
-        candidates, color_certain = self._classify_ink_candidates(patch, ink_mask)
-        ink_h = self._estimate_ink_height(ink_mask, bh)
+        small_pip = self._extract_pip_crop(
+            small_card,
+            min_h=max(6, int(0.30 * bh)),
+            max_h=max(12, int(1.25 * bh)),
+            avoid_top_bleed=True,
+        )
+        large_pip = self._extract_pip_crop(
+            large_card,
+            min_h=max(14, int(0.75 * bh)),
+            max_h=max(24, int(2.20 * bh)),
+            avoid_top_bleed=False,
+        )
 
-        raw_heights: list[int] = []
-        if ink_h is not None:
-            raw_heights.extend(int(round((ink_h + 2) * s)) for s in (0.88, 0.96, 1.04, 1.12))
-        raw_heights.extend(int(round(bh * s)) for s in (0.55, 0.70, 0.85, 1.00, 1.18, 1.35))
-        target_heights = sorted({th for th in raw_heights if 7 <= th <= patch_norm.shape[0]})
-        if not target_heights:
-            return '?'
+        def _evaluate_group(group: tuple[str, ...]) -> tuple[str, float]:
+            s_scores = self._score_pip_crop(small_pip[0], small_pip[1], group) if small_pip else None
+            l_scores = self._score_pip_crop(large_pip[0], large_pip[1], group) if large_pip else None
+            if s_scores and l_scores:
+                merged = {s: 0.40 * s_scores[s] + 0.60 * l_scores[s] for s in group if s in s_scores and s in l_scores}
+            elif l_scores:
+                merged = l_scores
+            elif s_scores:
+                merged = s_scores
+            else:
+                merged = self._fallback_multiscale_scores(small_card, bh, group)
+            if not merged:
+                return '?', -1.0
+            best_s = max(merged, key=merged.__getitem__)
+            return best_s, merged[best_s]
 
-        best_suit, best_score = self._match_candidates(patch_norm, candidates, target_heights)
+        best_suit, best_score = _evaluate_group(candidates)
         if best_score >= thr:
             return best_suit
 
         if not color_certain and len(candidates) < 4:
-            best_suit, best_score = self._match_candidates(
-                patch_norm, ('♠', '♥', '♦', '♣'), target_heights
-            )
+            best_suit, best_score = _evaluate_group(('♠', '♥', '♦', '♣'))
             if best_score >= thr:
                 return best_suit
 
@@ -944,7 +1141,7 @@ class PokerVisionDetector:
     def __init__(
         self,
         ocr_conf_threshold: float = 0.45,
-        suit_match_threshold: float = 0.45,
+        suit_match_threshold: float = 0.38,
         templates_dir: str = DEFAULT_TEMPLATES_DIR,
     ):
         self.ocr_conf_threshold = float(ocr_conf_threshold)

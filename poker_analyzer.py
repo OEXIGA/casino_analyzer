@@ -131,7 +131,7 @@ class PokerPopupApp(OverlayApp):
         self.auto_opponents = tk.BooleanVar(value=True)
 
         ocr_thr = float(self._config.get('ocr_confidence_threshold', 0.45))
-        suit_thr = float(self._config.get('suit_match_threshold', 0.45))
+        suit_thr = float(self._config.get('suit_match_threshold', 0.38))
         self.detector = PokerVisionDetector(
             ocr_conf_threshold=ocr_thr,
             suit_match_threshold=suit_thr,

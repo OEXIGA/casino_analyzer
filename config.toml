@@ -8,7 +8,7 @@ scan_interval_ms = 250
 # Seuil minimal de confiance OCR pour retenir une détection
 ocr_confidence_threshold = 0.45
 # Seuil minimal de corrélation OpenCV pour valider une enseigne (template matching)
-suit_match_threshold = 0.45
+suit_match_threshold = 0.38
 
 [capture]
 # Utiliser mss (plus rapide) plutôt que PIL.ImageGrab.grab()
