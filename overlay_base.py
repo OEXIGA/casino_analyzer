@@ -21,7 +21,7 @@ import tkinter as tk
 
 from PIL import Image, ImageDraw, ImageTk
 
-from vision import ScreenCapture
+from vision import ScreenCapture, warmup_ocr_async
 
 # ==============================================================================
 # Configuration TOML
@@ -34,7 +34,7 @@ CONFIG_FILE = os.path.join(BASE_DIR, "config.toml")
 def load_config() -> dict:
     """Charge config.toml et retourne un dictionnaire complet avec des valeurs par défaut."""
     cfg = {
-        'scan_interval_ms': 250,
+        'scan_interval_ms': 120,
         'ocr_confidence_threshold': 0.45,
         'suit_match_threshold': 0.38,
         'use_mss': True,
@@ -52,7 +52,7 @@ def load_config() -> dict:
             'alpha': 0.95,
             'window_position': '+40+40',
             'num_opponents': 1,
-            'n_sims': 2500,
+            'n_sims': 1800,
             'risk_profile': 'prudent',
             'allow_all_in': True,
             'all_in_min_equity': 88.0,
@@ -482,7 +482,8 @@ class OverlayApp:
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(80, self._apply_capture_exclusion)
         self._auto_after_id = self.root.after(150, self._auto_capture_tick)
-        self._poll_after_id = self.root.after(40, self._drain_result_queue)
+        self._poll_after_id = self.root.after(15, self._drain_result_queue)
+        warmup_ocr_async()
 
     def _init_vars(self):
         """Hook : les sous-classes créent ici leurs variables Tkinter et détecteurs."""
@@ -639,7 +640,7 @@ class OverlayApp:
                 self._auto_scan_busy = False
         if self._auto_running:
             self._auto_after_id = self.root.after(
-                int(self._config.get('scan_interval_ms', 250)),
+                int(self._config.get('scan_interval_ms', 120)),
                 self._auto_capture_tick,
             )
 
@@ -667,7 +668,7 @@ class OverlayApp:
             else:
                 self._handle_extra_result(kind, payload)
         if self.root.winfo_exists():
-            self._poll_after_id = self.root.after(40, self._drain_result_queue)
+            self._poll_after_id = self.root.after(15, self._drain_result_queue)
 
     def _handle_detection_result(self, res, err=None):
         """Hook : traite le résultat de détection (override dans la sous-classe)."""

@@ -141,6 +141,7 @@ class PokerPopupApp(OverlayApp):
         self._pending_state = None
         self._pending_count = 0
         self._last_applied_state = None
+        self._confirmed_cards = None
         self._empty_count = 0
         self._last_detected_cards: tuple[list[tuple[str, str]], list[tuple[str, str]], float] = ([], [], 0.0)
         self._last_detected_context: tuple[int | None, bool | None, int | None, int | None, list[int]] = (
@@ -284,6 +285,7 @@ class PokerPopupApp(OverlayApp):
         self._pending_state = None
         self._pending_count = 0
         self._last_applied_state = None
+        self._confirmed_cards = None
         self._empty_count = 0
 
     def _get_safe_num_opponents(self) -> int:
@@ -413,7 +415,19 @@ class PokerPopupApp(OverlayApp):
         info_parts.append(f"Adv: {num_opp}" + (" (auto)" if self.auto_opponents.get() and detected_opp >= 1 else ""))
         self.info_label.config(text=" | ".join(info_parts))
 
-        if self._pending_count >= 2 and state != self._last_applied_state:
+        cards_key = (tuple(player_cards), tuple(board_cards))
+        suits_known = all(s != '?' for _, s in (player_cards[:2] + board_cards[:5]))
+        required_count = (
+            1
+            if (
+                cards_key == self._confirmed_cards
+                or (conf >= 0.88 and len(player_cards) >= 2 and suits_known)
+            )
+            else 2
+        )
+
+        if self._pending_count >= required_count and state != self._last_applied_state:
+            self._confirmed_cards = cards_key
             self._last_applied_state = state
             if len(player_cards) >= 2:
                 threading.Thread(
@@ -464,6 +478,13 @@ class PokerPopupApp(OverlayApp):
         else:
             color_key = action
             action_text = action
+
+        # Pousser vers l'UI avant l'écriture disque du log pour un affichage instantané
+        self._result_queue.put(
+            ('analysis', (expected_state, action_text, wr, hand_desc, color_key, sizing_override))
+        )
+
+        if action is not None:
             norm = _normalize_visible_cards(player_cards + board_cards)
             norm_player = norm[:len(player_cards)]
             norm_board = norm[len(player_cards):]
@@ -482,10 +503,6 @@ class PokerPopupApp(OverlayApp):
                 opponent_stacks=opponent_stacks,
                 spr=dec['stack_info'].get('spr'),
             )
-
-        self._result_queue.put(
-            ('analysis', (expected_state, action_text, wr, hand_desc, color_key, sizing_override))
-        )
 
 
 if __name__ == '__main__':

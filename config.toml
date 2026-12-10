@@ -4,7 +4,7 @@
 
 [general]
 # Intervalle de scan entre deux captures d'écran (ms) — 1000 / SCAN_INTERVAL_MS = FPS
-scan_interval_ms = 250
+scan_interval_ms = 120
 # Seuil minimal de confiance OCR pour retenir une détection
 ocr_confidence_threshold = 0.45
 # Seuil minimal de corrélation OpenCV pour valider une enseigne (template matching)
@@ -28,7 +28,7 @@ capture_zones_file = "poker_capture_zones.json"
 alpha = 0.95
 window_position = "+40+40"
 num_opponents = 1
-n_sims = 2500
+n_sims = 1800
 # Profil de risque : "prudent", "equilibre", "agressif"
 risk_profile = "prudent"
 # Autoriser ou non les recommandations ALL-IN (sinon plafonné à RAISE FORT)

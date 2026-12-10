@@ -12,6 +12,7 @@ Regroupe :
 import os
 import re
 import threading
+import time
 
 import cv2
 import numpy as np
@@ -25,6 +26,7 @@ DEFAULT_TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 
 _OCR_LOCK = threading.Lock()
 _SHARED_OCR = None
+_WARMUP_STARTED = False
 
 _BJ_NON_ALNUM_RE = re.compile(r'[^A-Za-z0-9]+')
 _PK_SUIT_RE = re.compile(r'[\u2660\u2665\u2666\u2663\u2664\u2661\u2662\u2667\s.,:;|`\'"]+')
@@ -38,8 +40,32 @@ def get_shared_ocr():
         with _OCR_LOCK:
             if _SHARED_OCR is None:
                 from rapidocr_onnxruntime import RapidOCR
-                _SHARED_OCR = RapidOCR()
+                _SHARED_OCR = RapidOCR(
+                    use_cls=False,
+                    det_limit_type='max',
+                    det_limit_side_len=640,
+                )
     return _SHARED_OCR
+
+
+def warmup_ocr_async() -> None:
+    """Préchauffe RapidOCR dans un thread daemon pour éviter la latence au premier scan."""
+    global _WARMUP_STARTED
+    if _WARMUP_STARTED:
+        return
+    _WARMUP_STARTED = True
+
+    def _bg():
+        try:
+            ocr = get_shared_ocr()
+            warm = np.full((160, 260, 3), 245, dtype=np.uint8)
+            cv2.putText(warm, "A", (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (20, 20, 20), 2)
+            cv2.putText(warm, "K", (120, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (20, 20, 20), 2)
+            ocr(warm)
+        except Exception:
+            pass
+
+    threading.Thread(target=_bg, daemon=True).start()
 
 
 # ==============================================================================
@@ -110,6 +136,179 @@ def crop_box(full_img: Image.Image, box, default_fracs: tuple[float, float, floa
     return full_img.crop((x0, y0, x1, y1))
 
 
+def _split_overlapping_card_blocks(blocks: list[tuple[int, int, int, int]]) -> list[tuple[int, int, int, int]]:
+    """Découpe les blocs blancs fusionnés (cartes chevauchées) en emplacements individuels."""
+    slots: list[tuple[int, int, int, int]] = []
+    for x0, y0, x1, y1 in blocks:
+        bw = x1 - x0
+        bh = y1 - y0
+        if bh > 0 and bw > 1.05 * bh:
+            n_est = max(2, min(5, int(round(bw / (0.72 * bh)))))
+            step = bw / n_est
+            for idx in range(n_est):
+                sx0 = int(round(x0 + idx * step))
+                sx1 = int(round(x0 + (idx + 1) * step))
+                if sx1 - sx0 >= 16:
+                    slots.append((sx0, y0, sx1, y1))
+        else:
+            slots.append((x0, y0, x1, y1))
+    return slots
+
+
+def _trim_white_with_offset(sub_rgb: np.ndarray) -> tuple[np.ndarray, int, int]:
+    """Recadre sur le fond blanc réel de la carte en conservant le décalage (ox, oy)."""
+    if sub_rgb.size == 0 or sub_rgb.shape[0] < 5 or sub_rgb.shape[1] < 5:
+        return sub_rgb, 0, 0
+    for thr in (155, 125):
+        is_card = (sub_rgb[:, :, 0] > thr) & (sub_rgb[:, :, 1] > thr) & (sub_rgb[:, :, 2] > thr)
+        r_in = np.where(np.sum(is_card, axis=1) >= max(3, int(sub_rgb.shape[1] * 0.20)))[0]
+        c_in = np.where(np.sum(is_card, axis=0) >= max(3, int(sub_rgb.shape[0] * 0.20)))[0]
+        if len(r_in) >= 5 and len(c_in) >= 5:
+            ry0, ry1 = int(r_in.min()), int(r_in.max()) + 1
+            cx0, cx1 = int(c_in.min()), int(c_in.max()) + 1
+            return sub_rgb[ry0:ry1, cx0:cx1], cx0, ry0
+    return sub_rgb, 0, 0
+
+
+def _recognize_missed_slot_rank(
+    raw_arr: np.ndarray,
+    sx0: float,
+    sy0: float,
+    sx1: float,
+    sy1: float,
+    parse_fn,
+    conf_threshold: float,
+) -> tuple[dict, float] | None:
+    """
+    Reconnait le rang d'une carte manquée en passe 1 en isolant le glyphe dans le coin
+    haut-gauche et en appelant RapidOCR en mode reconnaissance directe (use_det=False).
+    """
+    h_img, w_img = raw_arr.shape[:2]
+    sw = max(1.0, sx1 - sx0)
+    sh = max(1.0, sy1 - sy0)
+    cx0 = max(0, int(sx0) - 4)
+    cy0 = max(0, int(sy0) - 2)
+    cx1 = min(w_img, int(sx0 + sw * 0.72))
+    cy1 = min(h_img, int(sy0 + sh * 0.56))
+    if cx1 - cx0 < 12 or cy1 - cy0 < 12:
+        return None
+
+    corner_rgb = raw_arr[cy0:cy1, cx0:cx1]
+    sub, ox, oy = _trim_white_with_offset(corner_rgb)
+    sh_c, sw_c = sub.shape[:2]
+    if sh_c >= 12 and sw_c >= 10:
+        min_ch = np.min(sub, axis=2).astype(np.uint8)
+        bg = float(np.percentile(min_ch, 90))
+        if bg >= 130.0:
+            ot, _ = cv2.threshold(min_ch, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            ink = (min_ch < min(210, ot + 5)).astype(np.uint8)
+            n_lbl, _, stats, _ = cv2.connectedComponentsWithStats(ink)
+            boxes: list[tuple[int, int, int, int]] = []
+            for idx in range(1, n_lbl):
+                x, y, cw, ch, area = (int(v) for v in stats[idx])
+                if (
+                    area >= 15
+                    and ch >= max(10, int(sh_c * 0.20))
+                    and ch < int(sh_c * 0.75)
+                    and cw < int(sw_c * 0.85)
+                    and y < sh_c * 0.52
+                ):
+                    boxes.append((x, y, x + cw, y + ch))
+
+            if boxes:
+                boxes.sort(key=lambda b: (b[1], b[0]))
+                rx0, ry0, rx1, ry1 = boxes[0]
+                for bx0, by0, bx1, by1 in boxes[1:]:
+                    if (
+                        abs(by0 - ry0) <= max(6, (ry1 - ry0) * 0.35)
+                        and (bx0 - rx1) <= (ry1 - ry0) * 0.55
+                        and bx0 >= rx0
+                    ):
+                        rx0, ry0, rx1, ry1 = min(rx0, bx0), min(ry0, by0), max(rx1, bx1), max(ry1, by1)
+
+                glyph = sub[max(0, ry0 - 3):min(sh_c, ry1 + 3), max(0, rx0 - 3):min(sw_c, rx1 + 3)]
+                if glyph.size > 0:
+                    glyph_pad = cv2.copyMakeBorder(
+                        glyph, 8, 8, 8, 8, cv2.BORDER_CONSTANT, value=(245, 245, 245)
+                    )
+                    rec_res, _ = get_shared_ocr()(glyph_pad, use_det=False, use_cls=False, use_rec=True)
+                    for item in (rec_res or []):
+                        if not item or len(item) < 2:
+                            continue
+                        rank = parse_fn(str(item[0]).strip())
+                        try:
+                            conf = float(item[1])
+                        except (TypeError, ValueError):
+                            continue
+                        if rank is not None and conf >= conf_threshold:
+                            raw_bh = max(8.0, float(ry1 - ry0))
+                            pad_y = 0.12 * raw_bh
+                            gx0 = float(cx0 + ox + rx0)
+                            gy0 = max(0.0, float(cy0 + oy + ry0) - pad_y)
+                            gx1 = float(cx0 + ox + rx1)
+                            gy1 = min(float(h_img), float(cy0 + oy + ry1) + pad_y)
+                            return ({
+                                'rank': rank,
+                                'tx0': gx0,
+                                'tx1': gx1,
+                                'y0': gy0,
+                                'y1': gy1,
+                                'cx': 0.5 * (gx0 + gx1),
+                                'cy': 0.5 * (gy0 + gy1),
+                                'bh': max(8.0, gy1 - gy0),
+                                'conf': conf,
+                                'on_card': True,
+                            }, conf)
+
+    # Secours secondaire : OCR classique sur le coin agrandi 1.5x
+    c_scale = 1.5
+    c_up = cv2.resize(
+        corner_rgb,
+        (max(1, int(round(corner_rgb.shape[1] * c_scale))), max(1, int(round(corner_rgb.shape[0] * c_scale)))),
+        interpolation=cv2.INTER_CUBIC,
+    )
+    c_res, _ = get_shared_ocr()(preprocess_card_crop(c_up))
+    for item in (c_res or []):
+        if not item or len(item) < 3:
+            continue
+        box, text, score = item[0], item[1], item[2]
+        try:
+            conf = float(score)
+        except (TypeError, ValueError):
+            continue
+        if conf < conf_threshold:
+            continue
+        tokens = str(text).strip().split()
+        if not tokens:
+            continue
+        rank = parse_fn(tokens[0])
+        if rank is None:
+            continue
+        xs = [pt[0] for pt in box]
+        ys = [pt[1] for pt in box]
+        x0, x1 = float(min(xs)), float(max(xs))
+        y0, y1 = float(min(ys)), float(max(ys))
+        if not is_on_white_card(c_up, x0, y0, x1, y1):
+            continue
+        gx0 = cx0 + x0 / c_scale
+        gx1 = cx0 + x1 / c_scale
+        gy0 = cy0 + y0 / c_scale
+        gy1 = cy0 + y1 / c_scale
+        return ({
+            'rank': rank,
+            'tx0': gx0,
+            'tx1': gx1,
+            'y0': gy0,
+            'y1': gy1,
+            'cx': 0.5 * (gx0 + gx1),
+            'cy': 0.5 * (gy0 + gy1),
+            'bh': max(8.0, gy1 - gy0),
+            'conf': conf,
+            'on_card': True,
+        }, conf)
+    return None
+
+
 def find_white_card_blocks(pil_img: Image.Image) -> list[tuple[int, int, int, int]]:
     """
     Détecte les blocs rectangulaires de cartes blanches actives via conversion HSV
@@ -167,11 +366,20 @@ def preprocess_card_crop(rgb_arr: np.ndarray) -> np.ndarray:
 
 
 def preprocess_ui_crop(rgb_arr: np.ndarray) -> np.ndarray:
-    """Prétraitement OpenCV uniforme pour les zones texte (pot, boutons, tapis)."""
+    """Prétraitement OpenCV uniforme et rapide pour les zones texte (pot, boutons, tapis)."""
     img_u8 = np.clip(rgb_arr, 0, 255).astype(np.uint8)
     h, w = img_u8.shape[:2]
-    if h < 160 or w < 240:
+    if h < 100 and w < 220:
         img_u8 = cv2.resize(img_u8, (w * 2, h * 2), interpolation=cv2.INTER_CUBIC)
+        h, w = img_u8.shape[:2]
+    max_side = max(h, w)
+    if max_side > 640:
+        scale = 640.0 / max_side
+        img_u8 = cv2.resize(
+            img_u8,
+            (max(1, int(round(w * scale))), max(1, int(round(h * scale)))),
+            interpolation=cv2.INTER_AREA,
+        )
     lab = cv2.cvtColor(img_u8, cv2.COLOR_RGB2LAB)
     l_ch, a_ch, b_ch = cv2.split(lab)
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
@@ -649,10 +857,10 @@ class BlackjackVisionDetector:
             return True
         return False
 
-    def _run_ocr_pass(self, work_arr: np.ndarray) -> tuple[list[str], float]:
+    def _extract_ocr_dets(self, work_arr: np.ndarray) -> list[dict]:
         ocr_res, _ = get_shared_ocr()(work_arr)
         if not ocr_res:
-            return [], 0.0
+            return []
 
         detections: list[dict] = []
         for item in ocr_res:
@@ -692,7 +900,10 @@ class BlackjackVisionDetector:
 
         if any(d['on_card'] for d in detections):
             detections = [d for d in detections if d['on_card']]
+        return detections
 
+    def _run_ocr_pass(self, work_arr: np.ndarray) -> tuple[list[str], float]:
+        detections = self._extract_ocr_dets(work_arr)
         avg_conf = (sum(d['conf'] for d in detections) / len(detections)) if detections else 0.0
         return deduplicate_bj_corners(detections, work_arr.shape[0]), avg_conf
 
@@ -710,19 +921,49 @@ class BlackjackVisionDetector:
         bx1 = min(rgb_src.width, max(b[2] for b in blocks) + 18)
         by1 = min(rgb_src.height, max(b[3] for b in blocks) + 18)
         work_img = rgb_src.crop((bx0, by0, bx1, by1))
+        local_blocks = [(b[0] - bx0, b[1] - by0, b[2] - bx0, b[3] - by0) for b in blocks]
 
-        if work_img.height < 260 or work_img.width < 320:
-            scale = min(3.0, max(260.0 / work_img.height, 320.0 / work_img.width))
+        scale = 1.0
+        if work_img.height < 210 or work_img.width < 280:
+            scale = min(2.0, max(210.0 / work_img.height, 280.0 / work_img.width))
             work_img = work_img.resize(
                 (max(1, int(work_img.width * scale)), max(1, int(work_img.height * scale))),
                 Image.LANCZOS,
             )
 
-        work_arr = preprocess_card_crop(np.asarray(work_img, dtype=np.uint8))
-        ranks, avg_conf = self._run_ocr_pass(work_arr)
+        raw_arr = np.asarray(work_img, dtype=np.uint8)
+        work_arr = preprocess_card_crop(raw_arr)
+        detections = self._extract_ocr_dets(work_arr)
+
+        slots = _split_overlapping_card_blocks(local_blocks)
+        if len(slots) >= 2:
+            fallbacks = 0
+            for lx0, ly0, lx1, ly1 in slots:
+                if fallbacks >= 3:
+                    break
+                sx0, sx1 = lx0 * scale - 6.0, lx1 * scale + 6.0
+                if any(sx0 <= d['cx'] <= sx1 for d in detections):
+                    continue
+                fallbacks += 1
+                rec = _recognize_missed_slot_rank(
+                    raw_arr,
+                    lx0 * scale,
+                    ly0 * scale,
+                    lx1 * scale,
+                    ly1 * scale,
+                    parse_blackjack_rank,
+                    self.ocr_conf_threshold,
+                )
+                if rec is not None:
+                    det_item, _ = rec
+                    detections.append(det_item)
+
+        ranks = deduplicate_bj_corners(detections, raw_arr.shape[0])
+        avg_conf = (sum(d['conf'] for d in detections) / len(detections)) if detections else 0.0
+
         if len(ranks) < min_cards:
             gray_up = cv2.resize(
-                cv2.cvtColor(np.asarray(work_img, dtype=np.uint8), cv2.COLOR_RGB2GRAY),
+                cv2.cvtColor(raw_arr, cv2.COLOR_RGB2GRAY),
                 (work_img.width * 2, work_img.height * 2),
                 interpolation=cv2.INTER_CUBIC,
             )
@@ -1154,6 +1395,7 @@ class PokerVisionDetector:
         self._last_to_call: int | None = None
         self._last_player_stack: int | None = None
         self._last_opponent_stacks: list[int] = []
+        self._last_opp_stacks_ts: float = 0.0
         self._last_conf: float = 0.0
 
     def reset_cache(self):
@@ -1165,6 +1407,7 @@ class PokerVisionDetector:
         self._last_to_call = None
         self._last_player_stack = None
         self._last_opponent_stacks = []
+        self._last_opp_stacks_ts = 0.0
         self._last_conf = 0.0
 
     def has_changed(self, pil_img: Image.Image, key: str) -> bool:
@@ -1243,8 +1486,8 @@ class PokerVisionDetector:
         local_blocks = [(b[0] - bx0, b[1] - by0, b[2] - bx0, b[3] - by0) for b in blocks]
 
         scale = 1.0
-        if rgb_img.height < 220 or rgb_img.width < 320:
-            scale = min(3.0, max(220.0 / rgb_img.height, 320.0 / rgb_img.width))
+        if rgb_img.height < 210 or rgb_img.width < 280:
+            scale = min(2.0, max(210.0 / rgb_img.height, 280.0 / rgb_img.width))
             rgb_img = rgb_img.resize(
                 (max(1, int(rgb_img.width * scale)), max(1, int(rgb_img.height * scale))),
                 Image.LANCZOS,
@@ -1255,47 +1498,32 @@ class PokerVisionDetector:
         ocr_res, _ = get_shared_ocr()(work_arr)
         detections, confs = self._extract_ocr_detections(ocr_res, raw_arr)
 
-        # Filet de sécurité plafonné (max 2 blocs de cartes valides sans détection)
-        if len(local_blocks) >= 2:
-            med_bw = float(np.median([b[2] - b[0] for b in local_blocks]))
+        # Filet de sécurité rapide : découpe les cartes chevauchées et récupère les coins manqués (ex. 'J')
+        slots = _split_overlapping_card_blocks(local_blocks)
+        if len(slots) >= 2:
             fallbacks = 0
-            for lx0, ly0, lx1, ly1 in local_blocks:
-                if fallbacks >= 2:
+            for lx0, ly0, lx1, ly1 in slots:
+                if fallbacks >= 3:
                     break
-                bw = lx1 - lx0
-                bh_blk = ly1 - ly0
-                if bw > 1.6 * med_bw or bh_blk < 28:
+                if (ly1 - ly0) < 28:
                     continue
-                sx0, sx1 = lx0 * scale - 4.0, lx1 * scale + 4.0
+                sx0, sx1 = lx0 * scale - 6.0, lx1 * scale + 6.0
                 if any(sx0 <= d['cx'] <= sx1 for d in detections):
                     continue
-                cx_start = max(0, int(lx0 * scale) - 2)
-                cy_start = max(0, int(ly0 * scale) - 2)
-                cx_end = min(rgb_img.width, int((lx0 + bw * 0.65) * scale))
-                cy_end = min(rgb_img.height, int((ly0 + bh_blk * 0.65) * scale))
-                if cx_end - cx_start < 12 or cy_end - cy_start < 12:
-                    continue
                 fallbacks += 1
-                corner = rgb_img.crop((cx_start, cy_start, cx_end, cy_end))
-                c_scale = max(1.0, min(3.0, 160.0 / corner.height))
-                corner_up = corner.resize(
-                    (max(1, int(corner.width * c_scale)), max(1, int(corner.height * c_scale))),
-                    Image.LANCZOS,
+                rec = _recognize_missed_slot_rank(
+                    raw_arr,
+                    lx0 * scale,
+                    ly0 * scale,
+                    lx1 * scale,
+                    ly1 * scale,
+                    parse_poker_rank,
+                    self.ocr_conf_threshold,
                 )
-                c_arr = np.asarray(corner_up, dtype=np.uint8)
-                c_work = preprocess_card_crop(c_arr)
-                c_res, _ = get_shared_ocr()(c_work)
-                c_dets, c_confs = self._extract_ocr_detections(c_res, c_arr)
-                for cd, cc in zip(c_dets, c_confs):
-                    cd['tx0'] = cx_start + cd['tx0'] / c_scale
-                    cd['tx1'] = cx_start + cd['tx1'] / c_scale
-                    cd['y0'] = cy_start + cd['y0'] / c_scale
-                    cd['y1'] = cy_start + cd['y1'] / c_scale
-                    cd['cx'] = cx_start + cd['cx'] / c_scale
-                    cd['cy'] = cy_start + cd['cy'] / c_scale
-                    cd['bh'] = cd['bh'] / c_scale
-                    detections.append(cd)
-                    confs.append(cc)
+                if rec is not None:
+                    det_item, det_conf = rec
+                    detections.append(det_item)
+                    confs.append(det_conf)
 
         if not detections:
             return [], 0.0
@@ -1338,6 +1566,10 @@ class PokerVisionDetector:
                 arr = np.asarray(work, dtype=np.uint8).copy()
                 for x0, y0, x1, y1 in blocks:
                     arr[max(0, y0 - 4):min(arr.shape[0], y1 + 4), max(0, x0 - 4):min(arr.shape[1], x1 + 4)] = 0
+                # Recadrer sur la zone utile hors cartes blanches
+                nz_y, nz_x = np.where(np.any(arr > 0, axis=2))
+                if len(nz_y) >= 10 and len(nz_x) >= 10:
+                    arr = arr[nz_y.min():nz_y.max() + 1, nz_x.min():nz_x.max() + 1]
                 work = Image.fromarray(arr)
         return parse_player_stack(self._run_ui_ocr(work), conf_threshold=self.ocr_conf_threshold)
 
@@ -1415,19 +1647,24 @@ class PokerVisionDetector:
             self._last_player_stack = self.detect_player_stack_from_crop(crops['player'], mask_white_cards=True)
 
         # Tapis adverses (zone dédiée si calibrée, sinon zone adversaires en masquant pot et board)
+        # Throttling à 0.6s hors changement de cartes pour éviter l'OCR répété sur animations
+        cards_changed = force or changed['player'] or changed['board']
+        now = time.monotonic()
         if zones.get('opponent_stacks') is not None:
-            if force or changed['opponent_stacks']:
+            if force or (changed['opponent_stacks'] and (cards_changed or (now - self._last_opp_stacks_ts) >= 0.60)):
                 self._last_opponent_stacks = self.detect_opponent_stacks_from_crop(
                     crops['opponent_stacks'],
                     boxes['opponent_stacks'],
                     exclude_boxes=[boxes['pot'], boxes['board']],
                 )
-        elif force or changed['opponents']:
+                self._last_opp_stacks_ts = now
+        elif force or (changed['opponents'] and (cards_changed or (now - self._last_opp_stacks_ts) >= 0.60)):
             self._last_opponent_stacks = self.detect_opponent_stacks_from_crop(
                 crops['opponents'],
                 boxes['opponents'],
                 exclude_boxes=[boxes['pot'], boxes['board']],
             )
+            self._last_opp_stacks_ts = now
 
         if confs:
             self._last_conf = sum(confs) / len(confs)

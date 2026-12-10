@@ -118,7 +118,10 @@ class BlackjackPopupApp(OverlayApp):
             self._pending_state = state
             self._pending_count = 1
 
-        if self._pending_count >= 2 and state != self._last_applied_state:
+        conf = float(res.get('conf', 0.0) or 0.0)
+        required_count = 1 if (conf >= 0.90 and len(dealer) >= 1 and len(player) >= 2) else 2
+
+        if self._pending_count >= required_count and state != self._last_applied_state:
             self._last_applied_state = state
             action, evs = recommend_action(
                 player,
@@ -131,7 +134,7 @@ class BlackjackPopupApp(OverlayApp):
             else:
                 self._set_action_display(action.upper(), action)
                 if evs:
-                    log_detection(self._log_file, dealer, player, res.get('conf', 0.0), action, evs)
+                    log_detection(self._log_file, dealer, player, conf, action, evs)
 
 
 if __name__ == '__main__':
