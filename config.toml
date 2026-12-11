@@ -38,6 +38,22 @@ all_in_min_equity = 88.0
 # SPR maximal (tapis effectif / pot) pour envisager un ALL-IN short-stack / pot-committed
 all_in_max_spr = 1.8
 
+[draw_poker]
+log_file = "detections.log"
+capture_zones_file = "draw_poker_capture_zones.json"
+alpha = 0.95
+window_position = "+40+40"
+# Table des gains (multiplicateurs)
+royal_flush = 800
+straight_flush = 60
+four_of_a_kind = 22
+full_house = 9
+flush = 6
+straight = 4
+three_of_a_kind = 3
+two_pair = 2
+jacks_or_better = 1
+
 [colors]
 stand = "#15803d"
 hit = "#1d4ed8"
@@ -50,6 +66,9 @@ raise = "#b45309"
 call = "#1d4ed8"
 check = "#0f766e"
 fold = "#991b1b"
+keep_all = "#15803d"
+keep_some = "#1d4ed8"
+discard_all = "#b45309"
 default = "#1e293b"
 
 [zones.blackjack]
@@ -75,3 +94,8 @@ player_stack_label = "Tapis Joueur"
 player_stack_color = "#a855f7"
 opponent_stacks_label = "Tapis Adv."
 opponent_stacks_color = "#f97316"
+
+[zones.draw_poker]
+# Spécifications par défaut des zones Draw Poker
+hand_label = "Main (5 cartes)"
+hand_color = "#10b981"

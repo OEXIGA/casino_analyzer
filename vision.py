@@ -7,6 +7,7 @@ Regroupe :
   • SuitTemplateMatcher    — Reconnaissance robuste des enseignes (♠ ♥ ♦ ♣) par corrélation
   • BlackjackVisionDetector
   • PokerVisionDetector    — Cartes, enseignes, adversaires, pot, boutons d'action et tapis
+  • DrawPokerVisionDetector — Main de 5 cartes de gauche à droite (rangs + enseignes)
 """
 
 import os
@@ -1402,6 +1403,73 @@ def detect_active_opponents(crop_img: Image.Image) -> int:
     return opponents
 
 
+def _has_zone_changed(prev_thumbs: dict[str, np.ndarray], pil_img: Image.Image, key: str) -> bool:
+    """Compare une miniature 64x32 à la capture précédente pour éviter l'OCR inutile."""
+    thumb = np.asarray(pil_img.convert('L').resize((64, 32), Image.BILINEAR), dtype=np.float32)
+    prev = prev_thumbs.get(key)
+    if prev is None:
+        prev_thumbs[key] = thumb
+        return True
+    abs_diff = np.abs(thumb - prev)
+    if float(np.percentile(abs_diff, 95)) >= 7.5 or float(np.mean(abs_diff)) >= 2.2:
+        prev_thumbs[key] = thumb
+        return True
+    return False
+
+
+def _extract_card_ocr_detections(
+    ocr_res,
+    raw_arr: np.ndarray,
+    conf_threshold: float,
+) -> tuple[list[dict], list[float]]:
+    """Extrait les rangs Poker validés sur fond blanc depuis une sortie RapidOCR."""
+    detections: list[dict] = []
+    confs: list[float] = []
+    for item in (ocr_res or []):
+        if not item or len(item) < 3:
+            continue
+        box, text, score = item[0], item[1], item[2]
+        try:
+            conf = float(score)
+        except (TypeError, ValueError):
+            continue
+        if conf < conf_threshold:
+            continue
+
+        tokens = str(text).strip().split()
+        parsed_ranks = [parse_poker_rank(tok) for tok in tokens]
+        if not parsed_ranks or any(r is None for r in parsed_ranks):
+            continue
+
+        xs = [pt[0] for pt in box]
+        ys = [pt[1] for pt in box]
+        x0, x1 = float(min(xs)), float(max(xs))
+        y0, y1 = float(min(ys)), float(max(ys))
+        cy = (y0 + y1) / 2.0
+        bh = max(8.0, y1 - y0)
+
+        if not is_on_white_card(raw_arr, x0, y0, x1, y1):
+            continue
+
+        span_w = max(1.0, x1 - x0)
+        for idx, rank in enumerate(parsed_ranks):
+            tx0 = x0 + span_w * idx / len(parsed_ranks)
+            tx1 = x0 + span_w * (idx + 1) / len(parsed_ranks)
+            cx = (tx0 + tx1) / 2.0
+            detections.append({
+                'rank': rank,
+                'tx0': tx0,
+                'tx1': tx1,
+                'y0': y0,
+                'y1': y1,
+                'cx': cx,
+                'cy': cy,
+                'bh': bh,
+            })
+            confs.append(conf)
+    return detections, confs
+
+
 class PokerVisionDetector:
     """Détecteur local Poker : cartes (rangs + enseignes via templates), adversaires, pot, boutons et tapis."""
 
@@ -1437,63 +1505,10 @@ class PokerVisionDetector:
         self._last_conf = 0.0
 
     def has_changed(self, pil_img: Image.Image, key: str) -> bool:
-        thumb = np.asarray(pil_img.convert('L').resize((64, 32), Image.BILINEAR), dtype=np.float32)
-        prev = self._prev_thumbs.get(key)
-        if prev is None:
-            self._prev_thumbs[key] = thumb
-            return True
-        abs_diff = np.abs(thumb - prev)
-        if float(np.percentile(abs_diff, 95)) >= 7.5 or float(np.mean(abs_diff)) >= 2.2:
-            self._prev_thumbs[key] = thumb
-            return True
-        return False
+        return _has_zone_changed(self._prev_thumbs, pil_img, key)
 
     def _extract_ocr_detections(self, ocr_res, raw_arr: np.ndarray) -> tuple[list[dict], list[float]]:
-        detections: list[dict] = []
-        confs: list[float] = []
-        for item in (ocr_res or []):
-            if not item or len(item) < 3:
-                continue
-            box, text, score = item[0], item[1], item[2]
-            try:
-                conf = float(score)
-            except (TypeError, ValueError):
-                continue
-            if conf < self.ocr_conf_threshold:
-                continue
-
-            tokens = str(text).strip().split()
-            parsed_ranks = [parse_poker_rank(tok) for tok in tokens]
-            if not parsed_ranks or any(r is None for r in parsed_ranks):
-                continue
-
-            xs = [pt[0] for pt in box]
-            ys = [pt[1] for pt in box]
-            x0, x1 = float(min(xs)), float(max(xs))
-            y0, y1 = float(min(ys)), float(max(ys))
-            cy = (y0 + y1) / 2.0
-            bh = max(8.0, y1 - y0)
-
-            if not is_on_white_card(raw_arr, x0, y0, x1, y1):
-                continue
-
-            span_w = max(1.0, x1 - x0)
-            for idx, rank in enumerate(parsed_ranks):
-                tx0 = x0 + span_w * idx / len(parsed_ranks)
-                tx1 = x0 + span_w * (idx + 1) / len(parsed_ranks)
-                cx = (tx0 + tx1) / 2.0
-                detections.append({
-                    'rank': rank,
-                    'tx0': tx0,
-                    'tx1': tx1,
-                    'y0': y0,
-                    'y1': y1,
-                    'cx': cx,
-                    'cy': cy,
-                    'bh': bh,
-                })
-                confs.append(conf)
-        return detections, confs
+        return _extract_card_ocr_detections(ocr_res, raw_arr, self.ocr_conf_threshold)
 
     def detect_cards(self, pil_img: Image.Image) -> tuple[list[tuple[str, str]], float]:
         if pil_img.width < 10 or pil_img.height < 10:
@@ -1649,6 +1664,232 @@ class PokerVisionDetector:
                     'board': [r for r, _ in self._last_cards['board']],
                 },
             }
+
+
+# ==============================================================================
+# 6. Détecteur Draw Poker (5 cartes de gauche à droite)
+# ==============================================================================
+
+DRAW_POKER_DEFAULT_FRACS = {
+    'hand': (0.18, 0.48, 0.88, 0.94),
+}
+
+
+def _filter_face_up_card_blocks(
+    rgb_img: Image.Image,
+    blocks: list[tuple[int, int, int, int]],
+    min_white_frac: float = 0.30,
+) -> list[tuple[int, int, int, int]]:
+    """
+    Filtre les blocs blancs qui contiennent une vraie surface blanche de carte
+    (élimine les dos de cartes colorés entourés d'un fin liseré blanc).
+    """
+    if not blocks:
+        return []
+    arr = np.asarray(rgb_img, dtype=np.uint8)
+    hsv = cv2.cvtColor(arr, cv2.COLOR_RGB2HSV)
+    white_mask = (hsv[:, :, 1] <= 75) & (hsv[:, :, 2] >= 170)
+    kept: list[tuple[int, int, int, int]] = []
+    for x0, y0, x1, y1 in blocks:
+        patch = white_mask[y0:y1, x0:x1]
+        if patch.size > 0 and float(np.mean(patch)) >= min_white_frac:
+            kept.append((x0, y0, x1, y1))
+    return kept
+
+
+def _assign_slot_index(
+    cx: float,
+    cy: float,
+    scaled_slots: list[tuple[float, float, float, float]],
+) -> int | None:
+    """Associe une détection à son emplacement de carte (index dans scaled_slots)."""
+    for idx, (sx0, sy0, sx1, sy1) in enumerate(scaled_slots):
+        if (sx0 - 6.0) <= cx <= (sx1 + 6.0) and (sy0 - 6.0) <= cy <= (sy1 + 6.0):
+            return idx
+    return None
+
+
+def _deduplicate_draw_poker_detections(
+    detections: list[dict],
+    img_h: int,
+    scaled_slots: list[tuple[float, float, float, float]],
+) -> list[dict]:
+    """
+    Supprime le coin bas-droite d'une même carte Draw Poker sans jamais fusionner
+    deux cartes adjacentes de même rang (même si une carte sélectionnée est décalée).
+    """
+    if not detections:
+        return []
+    ordered = sorted(detections, key=lambda d: (d['cy'], d['cx']))
+    for det in ordered:
+        det['_slot'] = _assign_slot_index(det['cx'], det['cy'], scaled_slots)
+
+    kept: list[dict] = []
+    paired: set[int] = set()
+
+    for det in ordered:
+        is_dup = False
+        for idx, prev in enumerate(kept):
+            if idx in paired or prev['rank'] != det['rank']:
+                continue
+            prev_slot = prev.get('_slot')
+            det_slot = det.get('_slot')
+            if prev_slot is not None and det_slot is not None and prev_slot != det_slot:
+                continue
+
+            prev_bh = prev.get('bh', 16.0)
+            det_bh = det.get('bh', 16.0)
+            ratio_h = det_bh / prev_bh
+            if not (0.5 <= ratio_h <= 2.0):
+                continue
+
+            ref_h = max(prev_bh, det_bh)
+            dy = det['cy'] - prev['cy']
+            dx = det['cx'] - prev['cx']
+            if prev_slot is not None and det_slot == prev_slot:
+                if dy >= 0.8 * ref_h:
+                    paired.add(idx)
+                    is_dup = True
+                    break
+            elif 1.1 * ref_h <= dy <= max(8.5 * ref_h, img_h * 0.85) and -0.4 * ref_h <= dx <= 6.5 * ref_h:
+                paired.add(idx)
+                is_dup = True
+                break
+        if not is_dup:
+            kept.append(det)
+
+    kept.sort(key=lambda d: (d['cx'], d['cy']))
+    return kept
+
+
+class DrawPokerVisionDetector:
+    """Détecteur local Draw Poker : lit jusqu'à 5 cartes de gauche à droite (rangs + enseignes)."""
+
+    def __init__(
+        self,
+        ocr_conf_threshold: float = 0.45,
+        suit_match_threshold: float = 0.38,
+        templates_dir: str = DEFAULT_TEMPLATES_DIR,
+    ):
+        self.ocr_conf_threshold = float(ocr_conf_threshold)
+        self.suit_matcher = SuitTemplateMatcher(templates_dir=templates_dir, threshold=suit_match_threshold)
+        self._prev_thumbs: dict[str, np.ndarray] = {}
+        self._last_cards: list[tuple[str, str]] = []
+        self._last_conf: float = 0.0
+        self._recheck_next: bool = False
+
+    def reset_cache(self):
+        self._prev_thumbs.clear()
+        self._last_cards = []
+        self._last_conf = 0.0
+        self._recheck_next = False
+
+    def has_changed(self, pil_img: Image.Image, key: str = 'hand') -> bool:
+        return _has_zone_changed(self._prev_thumbs, pil_img, key)
+
+    def detect_cards(self, pil_img: Image.Image) -> tuple[list[tuple[str, str]], float]:
+        if pil_img.width < 10 or pil_img.height < 10:
+            return [], 0.0
+
+        rgb_src = pil_img.convert('RGB')
+        raw_blocks = find_white_card_blocks(rgb_src)
+        blocks = _filter_face_up_card_blocks(rgb_src, raw_blocks)
+        if not blocks:
+            return [], 0.0
+
+        bx0 = max(0, min(b[0] for b in blocks) - 20)
+        by0 = max(0, min(b[1] for b in blocks) - 20)
+        bx1 = min(rgb_src.width, max(b[2] for b in blocks) + 20)
+        by1 = min(rgb_src.height, max(b[3] for b in blocks) + 20)
+        rgb_img = rgb_src.crop((bx0, by0, bx1, by1))
+        local_blocks = [(b[0] - bx0, b[1] - by0, b[2] - bx0, b[3] - by0) for b in blocks]
+
+        scale = 1.0
+        if rgb_img.height < 210 or rgb_img.width < 280:
+            scale = min(2.0, max(210.0 / rgb_img.height, 280.0 / rgb_img.width))
+            rgb_img = rgb_img.resize(
+                (max(1, int(rgb_img.width * scale)), max(1, int(rgb_img.height * scale))),
+                Image.LANCZOS,
+            )
+
+        raw_arr = np.asarray(rgb_img, dtype=np.uint8)
+        work_arr = preprocess_card_crop(raw_arr)
+        ocr_res, _ = get_shared_ocr()(work_arr)
+        detections, confs = _extract_card_ocr_detections(ocr_res, raw_arr, self.ocr_conf_threshold)
+
+        slots = _split_overlapping_card_blocks(local_blocks)
+        scaled_slots = [(lx0 * scale, ly0 * scale, lx1 * scale, ly1 * scale) for lx0, ly0, lx1, ly1 in slots]
+
+        if len(slots) >= 2:
+            fallbacks = 0
+            for lx0, ly0, lx1, ly1 in slots:
+                if fallbacks >= 5:
+                    break
+                if (ly1 - ly0) < 28:
+                    continue
+                sx0, sy0, sx1, sy1 = lx0 * scale, ly0 * scale, lx1 * scale, ly1 * scale
+                if any(
+                    (sx0 - 6.0) <= d['cx'] <= (sx1 + 6.0)
+                    and (sy0 - 6.0) <= d['cy'] <= (sy0 + 0.55 * (sy1 - sy0))
+                    for d in detections
+                ):
+                    continue
+                fallbacks += 1
+                rec = _recognize_missed_slot_rank(
+                    raw_arr,
+                    sx0,
+                    sy0,
+                    sx1,
+                    sy1,
+                    parse_poker_rank,
+                    self.ocr_conf_threshold,
+                )
+                if rec is not None:
+                    det_item, det_conf = rec
+                    detections.append(det_item)
+                    confs.append(det_conf)
+
+        if not detections:
+            return [], 0.0
+
+        ref_bh = max(14.0, float(np.median([d['bh'] for d in detections])))
+        for det in detections:
+            det['suit'] = self.suit_matcher.detect_suit(
+                raw_arr, det['tx0'], det['y0'], det['tx1'], det['y1'], ref_bh=ref_bh
+            )
+
+        kept = _deduplicate_draw_poker_detections(detections, raw_arr.shape[0], scaled_slots)
+        cards = [(d['rank'], d['suit']) for d in kept[:5]]
+        avg_conf = (sum(confs) / len(confs)) if confs else 0.0
+        return cards, avg_conf
+
+    def analyze_screenshot(self, full_img: Image.Image, zones: dict, force: bool = False) -> dict:
+        crop = crop_box(full_img, zones.get('hand'), DRAW_POKER_DEFAULT_FRACS['hand'])
+        changed = self.has_changed(crop, 'hand')
+        need_ocr = bool(force or changed or self._recheck_next)
+        self._recheck_next = changed
+
+        if not need_ocr:
+            return {
+                'changed': False,
+                'cards': list(self._last_cards),
+                'ranks': [r for r, _ in self._last_cards],
+                'conf': self._last_conf,
+            }
+
+        cards, conf = self.detect_cards(crop)
+        self._last_cards = cards
+        if conf > 0:
+            self._last_conf = conf
+        elif not cards:
+            self._last_conf = 0.0
+
+        return {
+            'changed': True,
+            'cards': list(self._last_cards),
+            'ranks': [r for r, _ in self._last_cards],
+            'conf': self._last_conf,
+        }
 
         confs: list[float] = []
         for key in ('player', 'board'):

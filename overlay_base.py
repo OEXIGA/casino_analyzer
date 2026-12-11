@@ -58,6 +58,21 @@ def load_config() -> dict:
             'all_in_min_equity': 88.0,
             'all_in_max_spr': 1.8,
         },
+        'draw_poker': {
+            'log_file': 'detections.log',
+            'capture_zones_file': 'draw_poker_capture_zones.json',
+            'alpha': 0.95,
+            'window_position': '+40+40',
+            'royal_flush': 800,
+            'straight_flush': 60,
+            'four_of_a_kind': 22,
+            'full_house': 9,
+            'flush': 6,
+            'straight': 4,
+            'three_of_a_kind': 3,
+            'two_pair': 2,
+            'jacks_or_better': 1,
+        },
         'colors': {
             'stand': '#15803d',
             'hit': '#1d4ed8',
@@ -70,11 +85,15 @@ def load_config() -> dict:
             'call': '#1d4ed8',
             'check': '#0f766e',
             'fold': '#991b1b',
+            'keep_all': '#15803d',
+            'keep_some': '#1d4ed8',
+            'discard_all': '#b45309',
             'default': '#1e293b',
         },
         'zones': {
             'blackjack': {},
             'poker': {},
+            'draw_poker': {},
         },
     }
     if not os.path.exists(CONFIG_FILE):
@@ -90,11 +109,11 @@ def load_config() -> dict:
             cfg['suit_match_threshold'] = float(data['general'].get('suit_match_threshold', cfg['suit_match_threshold']))
         if 'capture' in data:
             cfg['use_mss'] = bool(data['capture'].get('use_mss', cfg['use_mss']))
-        for section in ('blackjack', 'poker', 'colors'):
+        for section in ('blackjack', 'poker', 'draw_poker', 'colors'):
             if section in data and isinstance(data[section], dict):
                 cfg[section].update(data[section])
         if 'zones' in data and isinstance(data['zones'], dict):
-            for sub in ('blackjack', 'poker'):
+            for sub in ('blackjack', 'poker', 'draw_poker'):
                 if sub in data['zones'] and isinstance(data['zones'][sub], dict):
                     cfg['zones'][sub].update(data['zones'][sub])
     except Exception:

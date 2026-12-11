@@ -14,14 +14,14 @@ class CasinoLauncher:
     def __init__(self):
         self.root = tk.Tk()
         self.root.title("Casino Analyzer Suite")
-        self.root.geometry("450x320")
+        self.root.geometry("450x380")
         self.root.configure(bg="#0d1117")
         self.root.resizable(False, False)
 
         # Centrer la fenêtre sur l'écran
         self.root.update_idletasks()
         x = (self.root.winfo_screenwidth() // 2) - (450 // 2)
-        y = (self.root.winfo_screenheight() // 2) - (320 // 2)
+        y = (self.root.winfo_screenheight() // 2) - (380 // 2)
         self.root.geometry(f"+{x}+{y}")
 
         self._build_ui()
@@ -71,6 +71,14 @@ class CasinoLauncher:
             command=lambda: self.launch_script("poker_analyzer.py"), **btn_style
         )
         btn_pk.pack(fill=tk.X, pady=(0, 15))
+
+        # Bouton Draw Poker
+        btn_dp = tk.Button(
+            btn_frame, text="Lancer Draw Poker Analyzer",
+            bg="#7c3aed", activebackground="#6d28d9", activeforeground="white",
+            command=lambda: self.launch_script("draw_poker_analyzer.py"), **btn_style
+        )
+        btn_dp.pack(fill=tk.X, pady=(0, 15))
 
         # Bouton Configuration
         btn_cfg = tk.Button(
