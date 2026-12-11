@@ -188,7 +188,14 @@ def monte_carlo_evs(player_ranks: list[str], dealer_rank: str, n: int = 10000, h
     }
 
 
-def action_evs(player_ranks: list[str], dealer_rank: str, hit_soft_17: bool = False, das: bool = True) -> dict[str, float]:
+def action_evs(
+    player_ranks: list[str],
+    dealer_rank: str,
+    hit_soft_17: bool = False,
+    das: bool = True,
+    is_split_hand: bool = False,
+    allow_resplit: bool = False,
+) -> dict[str, float]:
     """Calcule l'espérance exacte (0 variance) de chaque action légale."""
     player_vals = [RANK_VALUES[r] for r in player_ranks]
     dealer_up = RANK_VALUES[dealer_rank]
@@ -198,8 +205,9 @@ def action_evs(player_ranks: list[str], dealer_rank: str, hit_soft_17: bool = Fa
         'hit': ev_hit(pv, is_soft, dealer_up, hit_soft_17),
     }
     if len(player_vals) == 2:
-        evs['double'] = ev_double(pv, is_soft, dealer_up, hit_soft_17)
-        if player_vals[0] == player_vals[1]:
+        if not is_split_hand or das:
+            evs['double'] = ev_double(pv, is_soft, dealer_up, hit_soft_17)
+        if player_vals[0] == player_vals[1] and (not is_split_hand or allow_resplit):
             evs['split'] = ev_split(player_vals[0], dealer_up, hit_soft_17, das)
     return evs
 
@@ -209,6 +217,8 @@ def recommend_action(
     dealer_ranks: list[str],
     hit_soft_17: bool = False,
     das: bool = True,
+    is_split_hand: bool = False,
+    allow_resplit: bool = False,
 ) -> tuple[str | None, dict[str, float]]:
     """Retourne (meilleure_action, evs), ou (None, {}) si la lecture de table est incomplète."""
     if len(dealer_ranks) < 1 or len(player_ranks) < 2:
@@ -216,6 +226,44 @@ def recommend_action(
     pv, _ = hand_value([RANK_VALUES[r] for r in player_ranks])
     if pv > 21:
         return 'bust', {}
-    evs = action_evs(player_ranks, dealer_ranks[0], hit_soft_17=hit_soft_17, das=das)
+    evs = action_evs(
+        player_ranks,
+        dealer_ranks[0],
+        hit_soft_17=hit_soft_17,
+        das=das,
+        is_split_hand=is_split_hand,
+        allow_resplit=allow_resplit,
+    )
     best = max(evs, key=evs.__getitem__)
     return best, evs
+
+
+def recommend_split_hands(
+    player_hands: list[list[str]],
+    dealer_ranks: list[str],
+    hit_soft_17: bool = False,
+    das: bool = True,
+    allow_resplit: bool = False,
+) -> list[dict]:
+    """Évalue séparément chaque main joueur (simple ou issue d'un split)."""
+    is_split_hand = len(player_hands) > 1
+    results: list[dict] = []
+    for hand in player_hands:
+        vals = [RANK_VALUES[r] for r in hand if r in RANK_VALUES]
+        total, is_soft = hand_value(vals) if vals else (0, False)
+        action, evs = recommend_action(
+            hand,
+            dealer_ranks,
+            hit_soft_17=hit_soft_17,
+            das=das,
+            is_split_hand=is_split_hand,
+            allow_resplit=allow_resplit,
+        )
+        results.append({
+            'cards': list(hand),
+            'total': total,
+            'is_soft': is_soft,
+            'action': action,
+            'evs': evs,
+        })
+    return results

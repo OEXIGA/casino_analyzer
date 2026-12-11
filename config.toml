@@ -21,6 +21,7 @@ alpha = 0.93
 window_position = "+40+40"
 hit_soft_17 = false
 das = true
+resplit = false
 
 [poker]
 log_file = "detections.log"

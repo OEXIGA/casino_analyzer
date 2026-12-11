@@ -862,13 +862,15 @@ class BlackjackVisionDetector:
     def __init__(self, ocr_conf_threshold: float = 0.45):
         self.ocr_conf_threshold = float(ocr_conf_threshold)
         self._prev_thumbs: dict[str, np.ndarray] = {}
-        self._last_results: dict[str, list[str]] = {'dealer': [], 'player': []}
+        self._last_results: dict[str, list] = {'dealer': [], 'player': [], 'player_hands': []}
+        self._last_active_hand: int | None = None
         self._last_conf: float = 0.0
         self._recheck_next: dict[str, bool] = {'dealer': False, 'player': False}
 
     def reset_cache(self):
         self._prev_thumbs.clear()
-        self._last_results = {'dealer': [], 'player': []}
+        self._last_results = {'dealer': [], 'player': [], 'player_hands': []}
+        self._last_active_hand = None
         self._last_conf = 0.0
         self._recheck_next = {'dealer': False, 'player': False}
 
@@ -1000,13 +1002,109 @@ class BlackjackVisionDetector:
                 return ranks2, conf2
         return ranks, avg_conf
 
+    @staticmethod
+    def _group_card_blocks_into_hands(rgb_src: Image.Image) -> list[tuple[int, int, int, int]]:
+        """Regroupe les blocs blancs face visible en mains distinctes de gauche à droite."""
+        raw_blocks = find_white_card_blocks(rgb_src)
+        blocks = _filter_face_up_card_blocks(rgb_src, raw_blocks, min_white_frac=0.25)
+        if not blocks:
+            return []
+
+        ordered = sorted(blocks, key=lambda b: (b[0], b[1]))
+        median_h = float(np.median([b[3] - b[1] for b in ordered]))
+        gap_thr = max(14.0, 0.22 * median_h)
+
+        groups: list[tuple[int, int, int, int]] = [ordered[0]]
+        for bx0, by0, bx1, by1 in ordered[1:]:
+            gx0, gy0, gx1, gy1 = groups[-1]
+            if (bx0 - gx1) < gap_thr:
+                groups[-1] = (min(gx0, bx0), min(gy0, by0), max(gx1, bx1), max(gy1, by1))
+            else:
+                groups.append((bx0, by0, bx1, by1))
+        return groups
+
+    @staticmethod
+    def _detect_active_hand_index(
+        rgb_src: Image.Image,
+        hand_boxes: list[tuple[int, int, int, int]],
+    ) -> int | None:
+        """Détecte l'index de la main encadrée en vert lumineux lors d'un split."""
+        if len(hand_boxes) < 2:
+            return None
+        arr = np.asarray(rgb_src, dtype=np.uint8)
+        hsv = cv2.cvtColor(arr, cv2.COLOR_RGB2HSV)
+        green = (hsv[:, :, 0] >= 45) & (hsv[:, :, 0] <= 95) & (hsv[:, :, 1] >= 70) & (hsv[:, :, 2] >= 110)
+        ph, pw = arr.shape[:2]
+
+        scores: list[int] = []
+        margin = 18
+        for gx0, gy0, gx1, gy1 in hand_boxes:
+            ox0, oy0 = max(0, gx0 - margin), max(0, gy0 - margin)
+            ox1, oy1 = min(pw, gx1 + margin), min(ph, gy1 + margin)
+            ring = green[oy0:oy1, ox0:ox1].copy()
+            ring[max(0, gy0 - oy0):max(0, gy1 - oy0), max(0, gx0 - ox0):max(0, gx1 - ox0)] = False
+            scores.append(int(np.sum(ring)))
+
+        ranked = sorted(enumerate(scores), key=lambda kv: kv[1], reverse=True)
+        best_idx, best_score = ranked[0]
+        second_score = ranked[1][1]
+        if best_score >= 60 and best_score > 2 * second_score:
+            return best_idx
+        return None
+
+    def detect_hands(
+        self,
+        pil_img: Image.Image,
+        min_cards: int = 1,
+    ) -> tuple[list[list[str]], int | None, float]:
+        """Détecte une ou plusieurs mains distinctes (ex. après Split) et la main active."""
+        if pil_img.width < 10 or pil_img.height < 10:
+            return [], None, 0.0
+
+        rgb_src = pil_img.convert('RGB')
+        hand_boxes = self._group_card_blocks_into_hands(rgb_src)
+        if not hand_boxes:
+            return [], None, 0.0
+
+        if len(hand_boxes) == 1:
+            ranks, conf = self.detect_ranks(pil_img, min_cards=min_cards)
+            return ([ranks] if ranks else []), None, conf
+
+        w, h = rgb_src.size
+        hands: list[list[str]] = []
+        valid_boxes: list[tuple[int, int, int, int]] = []
+        confs: list[float] = []
+
+        for idx, (gx0, gy0, gx1, gy1) in enumerate(hand_boxes):
+            sx0 = max(0, gx0 - 16) if idx == 0 else max(gx0 - 16, (hand_boxes[idx - 1][2] + gx0) // 2)
+            sx1 = (
+                min(w, gx1 + 16)
+                if idx == len(hand_boxes) - 1
+                else min(gx1 + 16, (gx1 + hand_boxes[idx + 1][0]) // 2)
+            )
+            sy0 = max(0, gy0 - 16)
+            sy1 = min(h, gy1 + 16)
+            sub_crop = rgb_src.crop((sx0, sy0, sx1, sy1))
+            ranks, conf = self.detect_ranks(sub_crop, min_cards=min_cards)
+            if ranks:
+                hands.append(ranks)
+                valid_boxes.append((gx0, gy0, gx1, gy1))
+                if conf > 0:
+                    confs.append(conf)
+
+        if not hands:
+            return [], None, 0.0
+
+        active_idx = self._detect_active_hand_index(rgb_src, valid_boxes) if len(hands) >= 2 else None
+        avg_conf = (sum(confs) / len(confs)) if confs else 0.0
+        return hands, active_idx, avg_conf
+
     def analyze_screenshot(self, full_img: Image.Image, zones: dict, force: bool = False) -> dict:
         crops = {
             key: crop_box(full_img, zones.get(key), self.DEFAULT_FRACS[key])
             for key in ('dealer', 'player')
         }
         changed = {key: self.has_changed(crops[key], key) for key in ('dealer', 'player')}
-        min_cards = {'dealer': 1, 'player': 2}
 
         # Évite la boucle infinie de double-OCR quand la table est vide et immobile
         need_ocr = {
@@ -1020,16 +1118,29 @@ class BlackjackVisionDetector:
                 'changed': False,
                 'dealer': list(self._last_results['dealer']),
                 'player': list(self._last_results['player']),
+                'player_hands': [list(h) for h in self._last_results['player_hands']],
+                'active_hand_idx': self._last_active_hand,
                 'conf': self._last_conf,
             }
 
         confs: list[float] = []
-        for key in ('dealer', 'player'):
-            if need_ocr[key]:
-                ranks, conf = self.detect_ranks(crops[key], min_cards=min_cards[key])
-                self._last_results[key] = ranks
-                if conf > 0:
-                    confs.append(conf)
+        if need_ocr['dealer']:
+            d_ranks, d_conf = self.detect_ranks(crops['dealer'], min_cards=1)
+            self._last_results['dealer'] = d_ranks
+            if d_conf > 0:
+                confs.append(d_conf)
+
+        if need_ocr['player']:
+            p_hands, active_idx, p_conf = self.detect_hands(crops['player'], min_cards=2)
+            self._last_results['player_hands'] = p_hands
+            self._last_active_hand = active_idx
+            if p_hands:
+                sel = active_idx if (active_idx is not None and 0 <= active_idx < len(p_hands)) else 0
+                self._last_results['player'] = list(p_hands[sel])
+            else:
+                self._last_results['player'] = []
+            if p_conf > 0:
+                confs.append(p_conf)
 
         if confs:
             self._last_conf = sum(confs) / len(confs)
@@ -1038,6 +1149,8 @@ class BlackjackVisionDetector:
             'changed': True,
             'dealer': list(self._last_results['dealer']),
             'player': list(self._last_results['player']),
+            'player_hands': [list(h) for h in self._last_results['player_hands']],
+            'active_hand_idx': self._last_active_hand,
             'conf': self._last_conf,
         }
 
@@ -1665,6 +1778,70 @@ class PokerVisionDetector:
                 },
             }
 
+        confs: list[float] = []
+        for key in ('player', 'board'):
+            if force or changed[key]:
+                cards, conf = self.detect_cards(crops[key])
+                self._last_cards[key] = cards
+                if conf > 0:
+                    confs.append(conf)
+
+        if force or changed['opponents']:
+            self._last_opponents = detect_active_opponents(crops['opponents'])
+        if force or changed['pot']:
+            self._last_pot = self.detect_pot(crops['pot'])
+        if force or changed['actions']:
+            self._last_can_check, self._last_to_call = self.detect_action_state(crops['actions'])
+
+        # Tapis joueur (zone dédiée si calibrée, sinon bas de la zone joueur hors cartes blanches)
+        if zones.get('player_stack') is not None:
+            if force or changed['player_stack']:
+                self._last_player_stack = self.detect_player_stack_from_crop(crops['player_stack'])
+        elif force or changed['player']:
+            self._last_player_stack = self.detect_player_stack_from_crop(crops['player'], mask_white_cards=True)
+
+        # Tapis adverses (zone dédiée si calibrée, sinon zone adversaires en masquant pot et board)
+        # Throttling à 0.6s hors changement de cartes pour éviter l'OCR répété sur animations
+        cards_changed = force or changed['player'] or changed['board']
+        now = time.monotonic()
+        if zones.get('opponent_stacks') is not None:
+            if force or (changed['opponent_stacks'] and (cards_changed or (now - self._last_opp_stacks_ts) >= 0.60)):
+                self._last_opponent_stacks = self.detect_opponent_stacks_from_crop(
+                    crops['opponent_stacks'],
+                    boxes['opponent_stacks'],
+                    exclude_boxes=[boxes['pot'], boxes['board']],
+                )
+                self._last_opp_stacks_ts = now
+        elif force or (changed['opponents'] and (cards_changed or (now - self._last_opp_stacks_ts) >= 0.60)):
+            self._last_opponent_stacks = self.detect_opponent_stacks_from_crop(
+                crops['opponents'],
+                boxes['opponents'],
+                exclude_boxes=[boxes['pot'], boxes['board']],
+            )
+            self._last_opp_stacks_ts = now
+
+        if confs:
+            self._last_conf = sum(confs) / len(confs)
+
+        return {
+            'changed': True,
+            'player': [r for r, _ in self._last_cards['player']],
+            'board': [r for r, _ in self._last_cards['board']],
+            'player_cards': list(self._last_cards['player']),
+            'board_cards': list(self._last_cards['board']),
+            'detected_opponents': self._last_opponents,
+            'pot': self._last_pot,
+            'can_check': self._last_can_check,
+            'to_call': self._last_to_call,
+            'player_stack': self._last_player_stack,
+            'opponent_stacks': list(self._last_opponent_stacks),
+            'conf': self._last_conf,
+            'zones': {
+                'player': [r for r, _ in self._last_cards['player']],
+                'board': [r for r, _ in self._last_cards['board']],
+            },
+        }
+
 
 # ==============================================================================
 # 6. Détecteur Draw Poker (5 cartes de gauche à droite)
@@ -1762,8 +1939,12 @@ def _deduplicate_draw_poker_detections(
     return kept
 
 
-class DrawPokerVisionDetector:
-    """Détecteur local Draw Poker : lit jusqu'à 5 cartes de gauche à droite (rangs + enseignes)."""
+class _OrderedCardRowVisionDetector:
+    """Détecteur générique d'une rangée de N cartes ordonnées de gauche à droite."""
+
+    ZONE_KEY: str = 'hand'
+    DEFAULT_FRAC: tuple[float, float, float, float] = (0.18, 0.48, 0.88, 0.94)
+    MAX_CARDS: int = 5
 
     def __init__(
         self,
@@ -1784,8 +1965,8 @@ class DrawPokerVisionDetector:
         self._last_conf = 0.0
         self._recheck_next = False
 
-    def has_changed(self, pil_img: Image.Image, key: str = 'hand') -> bool:
-        return _has_zone_changed(self._prev_thumbs, pil_img, key)
+    def has_changed(self, pil_img: Image.Image, key: str | None = None) -> bool:
+        return _has_zone_changed(self._prev_thumbs, pil_img, key or self.ZONE_KEY)
 
     def detect_cards(self, pil_img: Image.Image) -> tuple[list[tuple[str, str]], float]:
         if pil_img.width < 10 or pil_img.height < 10:
@@ -1823,7 +2004,7 @@ class DrawPokerVisionDetector:
         if len(slots) >= 2:
             fallbacks = 0
             for lx0, ly0, lx1, ly1 in slots:
-                if fallbacks >= 5:
+                if fallbacks >= self.MAX_CARDS:
                     break
                 if (ly1 - ly0) < 28:
                     continue
@@ -1859,13 +2040,13 @@ class DrawPokerVisionDetector:
             )
 
         kept = _deduplicate_draw_poker_detections(detections, raw_arr.shape[0], scaled_slots)
-        cards = [(d['rank'], d['suit']) for d in kept[:5]]
+        cards = [(d['rank'], d['suit']) for d in kept[:self.MAX_CARDS]]
         avg_conf = (sum(confs) / len(confs)) if confs else 0.0
         return cards, avg_conf
 
     def analyze_screenshot(self, full_img: Image.Image, zones: dict, force: bool = False) -> dict:
-        crop = crop_box(full_img, zones.get('hand'), DRAW_POKER_DEFAULT_FRACS['hand'])
-        changed = self.has_changed(crop, 'hand')
+        crop = crop_box(full_img, zones.get(self.ZONE_KEY), self.DEFAULT_FRAC)
+        changed = self.has_changed(crop, self.ZONE_KEY)
         need_ocr = bool(force or changed or self._recheck_next)
         self._recheck_next = changed
 
@@ -1891,66 +2072,10 @@ class DrawPokerVisionDetector:
             'conf': self._last_conf,
         }
 
-        confs: list[float] = []
-        for key in ('player', 'board'):
-            if force or changed[key]:
-                cards, conf = self.detect_cards(crops[key])
-                self._last_cards[key] = cards
-                if conf > 0:
-                    confs.append(conf)
 
-        if force or changed['opponents']:
-            self._last_opponents = detect_active_opponents(crops['opponents'])
-        if force or changed['pot']:
-            self._last_pot = self.detect_pot(crops['pot'])
-        if force or changed['actions']:
-            self._last_can_check, self._last_to_call = self.detect_action_state(crops['actions'])
+class DrawPokerVisionDetector(_OrderedCardRowVisionDetector):
+    """Détecteur local Draw Poker : lit jusqu'à 5 cartes de gauche à droite (rangs + enseignes)."""
 
-        # Tapis joueur (zone dédiée si calibrée, sinon bas de la zone joueur hors cartes blanches)
-        if zones.get('player_stack') is not None:
-            if force or changed['player_stack']:
-                self._last_player_stack = self.detect_player_stack_from_crop(crops['player_stack'])
-        elif force or changed['player']:
-            self._last_player_stack = self.detect_player_stack_from_crop(crops['player'], mask_white_cards=True)
-
-        # Tapis adverses (zone dédiée si calibrée, sinon zone adversaires en masquant pot et board)
-        # Throttling à 0.6s hors changement de cartes pour éviter l'OCR répété sur animations
-        cards_changed = force or changed['player'] or changed['board']
-        now = time.monotonic()
-        if zones.get('opponent_stacks') is not None:
-            if force or (changed['opponent_stacks'] and (cards_changed or (now - self._last_opp_stacks_ts) >= 0.60)):
-                self._last_opponent_stacks = self.detect_opponent_stacks_from_crop(
-                    crops['opponent_stacks'],
-                    boxes['opponent_stacks'],
-                    exclude_boxes=[boxes['pot'], boxes['board']],
-                )
-                self._last_opp_stacks_ts = now
-        elif force or (changed['opponents'] and (cards_changed or (now - self._last_opp_stacks_ts) >= 0.60)):
-            self._last_opponent_stacks = self.detect_opponent_stacks_from_crop(
-                crops['opponents'],
-                boxes['opponents'],
-                exclude_boxes=[boxes['pot'], boxes['board']],
-            )
-            self._last_opp_stacks_ts = now
-
-        if confs:
-            self._last_conf = sum(confs) / len(confs)
-
-        return {
-            'changed': True,
-            'player': [r for r, _ in self._last_cards['player']],
-            'board': [r for r, _ in self._last_cards['board']],
-            'player_cards': list(self._last_cards['player']),
-            'board_cards': list(self._last_cards['board']),
-            'detected_opponents': self._last_opponents,
-            'pot': self._last_pot,
-            'can_check': self._last_can_check,
-            'to_call': self._last_to_call,
-            'player_stack': self._last_player_stack,
-            'opponent_stacks': list(self._last_opponent_stacks),
-            'conf': self._last_conf,
-            'zones': {
-                'player': [r for r, _ in self._last_cards['player']],
-                'board': [r for r, _ in self._last_cards['board']],
-            },
-        }
+    ZONE_KEY = 'hand'
+    DEFAULT_FRAC = DRAW_POKER_DEFAULT_FRACS['hand']
+    MAX_CARDS = 5

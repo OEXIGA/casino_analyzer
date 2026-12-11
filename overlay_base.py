@@ -45,6 +45,7 @@ def load_config() -> dict:
             'window_position': '+40+40',
             'hit_soft_17': False,
             'das': True,
+            'resplit': False,
         },
         'poker': {
             'log_file': 'detections.log',
