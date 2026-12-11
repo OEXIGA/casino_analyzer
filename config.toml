@@ -28,10 +28,10 @@ log_file = "detections.log"
 capture_zones_file = "poker_capture_zones.json"
 alpha = 0.95
 window_position = "+40+40"
-num_opponents = 1
-n_sims = 1800
+num_opponents = 2
+n_sims = 2500
 # Profil de risque : "prudent", "equilibre", "agressif"
-risk_profile = "prudent"
+risk_profile = "equilibre"
 # Autoriser ou non les recommandations ALL-IN (sinon plafonné à RAISE FORT)
 allow_all_in = true
 # Équité minimale (%) pour un ALL-IN post-flop avec main très forte

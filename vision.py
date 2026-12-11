@@ -1385,27 +1385,41 @@ def parse_action_state(ocr_items, conf_threshold: float = 0.45) -> tuple[bool | 
             'bh': max(1.0, y1 - y0),
         })
 
+    def _find_nearby_amount(b: dict) -> int | None:
+        amt = parse_chip_amount(b['raw'])
+        if amt is not None:
+            return amt
+        for nb in parsed_boxes:
+            if nb is b:
+                continue
+            amt_nb = parse_chip_amount(nb['raw'])
+            if amt_nb is None:
+                continue
+            if (
+                abs(nb['cx'] - b['cx']) <= max(60.0, 1.2 * b['bw'])
+                and -10.0 <= (nb['cy'] - b['cy']) <= max(45.0, 2.0 * b['bh'])
+            ):
+                return amt_nb
+        return None
+
+    # Passe 1 : priorité au bouton Suivre/Call avec montant explicite
+    for b in parsed_boxes:
+        if any(k in b['norm'] for k in ('parole', 'parol', 'check', 'chek')):
+            continue
+        if any(k in b['norm'] for k in ('suivre', 'suivr', 'call')):
+            amt = _find_nearby_amount(b)
+            if amt is not None:
+                return False, amt
+
+    # Passe 2 : bouton Parole / Check
     for b in parsed_boxes:
         if any(k in b['norm'] for k in ('parole', 'parol', 'check', 'chek')):
             return True, 0
 
+    # Passe 3 : secours sur Suivre/Call sans montant ou Tapis/All-in
     for b in parsed_boxes:
         if any(k in b['norm'] for k in ('suivre', 'suivr', 'call', 'tapis', 'all-in', 'allin')):
-            amt = parse_chip_amount(b['raw'])
-            if amt is not None:
-                return False, amt
-            for nb in parsed_boxes:
-                if nb is b:
-                    continue
-                amt_nb = parse_chip_amount(nb['raw'])
-                if amt_nb is None:
-                    continue
-                if (
-                    abs(nb['cx'] - b['cx']) <= max(60.0, 1.2 * b['bw'])
-                    and -10.0 <= (nb['cy'] - b['cy']) <= max(45.0, 2.0 * b['bh'])
-                ):
-                    return False, amt_nb
-            return False, None
+            return False, _find_nearby_amount(b)
 
     return None, None
 
@@ -1516,14 +1530,29 @@ def detect_active_opponents(crop_img: Image.Image) -> int:
     return opponents
 
 
-def _has_zone_changed(prev_thumbs: dict[str, np.ndarray], pil_img: Image.Image, key: str) -> bool:
-    """Compare une miniature 64x32 à la capture précédente pour éviter l'OCR inutile."""
-    thumb = np.asarray(pil_img.convert('L').resize((64, 32), Image.BILINEAR), dtype=np.float32)
+def _has_zone_changed(
+    prev_thumbs: dict[str, np.ndarray],
+    pil_img: Image.Image,
+    key: str,
+    sensitive: bool = False,
+) -> bool:
+    """Compare une miniature à la capture précédente pour éviter l'OCR inutile."""
+    size = (96, 48) if sensitive else (64, 32)
+    thumb = np.asarray(pil_img.convert('L').resize(size, Image.BILINEAR), dtype=np.float32)
     prev = prev_thumbs.get(key)
-    if prev is None:
+    if prev is None or prev.shape != thumb.shape:
         prev_thumbs[key] = thumb
         return True
     abs_diff = np.abs(thumb - prev)
+    if sensitive:
+        if (
+            float(np.percentile(abs_diff, 99.2)) >= 12.0
+            or float(np.mean(abs_diff >= 10.0)) >= 0.004
+            or float(np.mean(abs_diff)) >= 1.2
+        ):
+            prev_thumbs[key] = thumb
+            return True
+        return False
     if float(np.percentile(abs_diff, 95)) >= 7.5 or float(np.mean(abs_diff)) >= 2.2:
         prev_thumbs[key] = thumb
         return True
@@ -1603,6 +1632,10 @@ class PokerVisionDetector:
         self._last_player_stack: int | None = None
         self._last_opponent_stacks: list[int] = []
         self._last_opp_stacks_ts: float = 0.0
+        self._last_ui_refresh_ts: float = 0.0
+        self._hand_sig: tuple | None = None
+        self._hand_board_len: int = 0
+        self._pending_pot_drop: tuple[int, int] | None = None
         self._last_conf: float = 0.0
 
     def reset_cache(self):
@@ -1615,10 +1648,59 @@ class PokerVisionDetector:
         self._last_player_stack = None
         self._last_opponent_stacks = []
         self._last_opp_stacks_ts = 0.0
+        self._last_ui_refresh_ts = 0.0
+        self._hand_sig = None
+        self._hand_board_len = 0
+        self._pending_pot_drop = None
         self._last_conf = 0.0
 
-    def has_changed(self, pil_img: Image.Image, key: str) -> bool:
-        return _has_zone_changed(self._prev_thumbs, pil_img, key)
+    def has_changed(self, pil_img: Image.Image, key: str, sensitive: bool = False) -> bool:
+        return _has_zone_changed(self._prev_thumbs, pil_img, key, sensitive=sensitive)
+
+    def _sanitize_pot(
+        self,
+        raw_pot: int | None,
+        player_cards: list[tuple[str, str]],
+        board_cards: list[tuple[str, str]],
+        player_stack: int | None,
+        opp_stacks: list[int],
+    ) -> int | None:
+        """Filtre les pics OCR aberrants et les baisses transitoires au sein d'une même main."""
+        hand_sig = tuple(player_cards[:2])
+        is_new_hand = bool(
+            hand_sig != self._hand_sig
+            or (len(board_cards) == 0 and self._hand_board_len >= 3)
+        )
+        if is_new_hand:
+            self._hand_sig = hand_sig
+            self._hand_board_len = len(board_cards)
+            self._pending_pot_drop = None
+        else:
+            self._hand_board_len = max(self._hand_board_len, len(board_cards))
+
+        visible_stacks = (player_stack or 0) + sum(opp_stacks)
+        if raw_pot is not None and visible_stacks >= 100 and raw_pot > max(5000, 6 * visible_stacks):
+            return None if is_new_hand else self._last_pot
+
+        if is_new_hand:
+            return raw_pot
+
+        if raw_pot is None:
+            return self._last_pot
+
+        if self._last_pot is not None and raw_pot < self._last_pot:
+            if self._pending_pot_drop is not None and self._pending_pot_drop[0] == raw_pot:
+                count = self._pending_pot_drop[1] + 1
+            else:
+                count = 1
+            self._pending_pot_drop = (raw_pot, count)
+            if count >= 2:
+                self._pending_pot_drop = None
+                return raw_pot
+            return self._last_pot
+
+        self._pending_pot_drop = None
+        return raw_pot
 
     def _extract_ocr_detections(self, ocr_res, raw_arr: np.ndarray) -> tuple[list[dict], list[float]]:
         return _extract_card_ocr_detections(ocr_res, raw_arr, self.ocr_conf_threshold)
@@ -1756,9 +1838,14 @@ class PokerVisionDetector:
             for key in POKER_DEFAULT_FRACS
         }
         crops = {key: full_img.crop(boxes[key]) for key in POKER_DEFAULT_FRACS}
-        changed = {key: self.has_changed(crops[key], key) for key in POKER_DEFAULT_FRACS}
+        changed = {
+            key: self.has_changed(crops[key], key, sensitive=(key in ('pot', 'actions', 'player_stack')))
+            for key in POKER_DEFAULT_FRACS
+        }
+        now = time.monotonic()
+        ui_periodic = bool(self._last_cards['player'] and (now - self._last_ui_refresh_ts) >= 0.50)
 
-        if not force and not any(changed.values()):
+        if not force and not any(changed.values()) and not ui_periodic:
             return {
                 'changed': False,
                 'player': [r for r, _ in self._last_cards['player']],
@@ -1788,14 +1875,12 @@ class PokerVisionDetector:
 
         if force or changed['opponents']:
             self._last_opponents = detect_active_opponents(crops['opponents'])
-        if force or changed['pot']:
-            self._last_pot = self.detect_pot(crops['pot'])
         if force or changed['actions']:
             self._last_can_check, self._last_to_call = self.detect_action_state(crops['actions'])
 
         # Tapis joueur (zone dédiée si calibrée, sinon bas de la zone joueur hors cartes blanches)
         if zones.get('player_stack') is not None:
-            if force or changed['player_stack']:
+            if force or changed['player_stack'] or changed['actions'] or ui_periodic:
                 self._last_player_stack = self.detect_player_stack_from_crop(crops['player_stack'])
         elif force or changed['player']:
             self._last_player_stack = self.detect_player_stack_from_crop(crops['player'], mask_white_cards=True)
@@ -1803,7 +1888,6 @@ class PokerVisionDetector:
         # Tapis adverses (zone dédiée si calibrée, sinon zone adversaires en masquant pot et board)
         # Throttling à 0.6s hors changement de cartes pour éviter l'OCR répété sur animations
         cards_changed = force or changed['player'] or changed['board']
-        now = time.monotonic()
         if zones.get('opponent_stacks') is not None:
             if force or (changed['opponent_stacks'] and (cards_changed or (now - self._last_opp_stacks_ts) >= 0.60)):
                 self._last_opponent_stacks = self.detect_opponent_stacks_from_crop(
@@ -1819,6 +1903,19 @@ class PokerVisionDetector:
                 exclude_boxes=[boxes['pot'], boxes['board']],
             )
             self._last_opp_stacks_ts = now
+
+        if force or changed['pot'] or changed['actions'] or changed['player'] or changed['board'] or changed['player_stack'] or ui_periodic:
+            raw_pot = self.detect_pot(crops['pot'])
+            self._last_pot = self._sanitize_pot(
+                raw_pot,
+                self._last_cards['player'],
+                self._last_cards['board'],
+                self._last_player_stack,
+                self._last_opponent_stacks,
+            )
+
+        if force or ui_periodic or changed['pot'] or changed['actions'] or changed['player_stack']:
+            self._last_ui_refresh_ts = now
 
         if confs:
             self._last_conf = sum(confs) / len(confs)

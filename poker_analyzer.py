@@ -57,6 +57,7 @@ def log_detection(
     player_stack: int | None = None,
     opponent_stacks: list[int] | None = None,
     spr: float | None = None,
+    effective_wr: float | None = None,
 ) -> None:
     """Journalise chaque main stabilisée dans detections.log (max 500 lignes)."""
     p_str = ",".join(f"{r}{s}" for r, s in player_cards)
@@ -66,11 +67,12 @@ def log_detection(
     ps_str = str(player_stack) if player_stack is not None else "-"
     os_str = ",".join(str(s) for s in (opponent_stacks or [])) or "-"
     spr_str = f"{spr:.1f}" if spr is not None else "-"
+    eff_part = f" | eff={effective_wr:.1f}%" if effective_wr is not None else ""
     line = (
         f"{time.strftime('%Y-%m-%d %H:%M:%S')} | P={p_str} | B={b_str} | "
         f"opp={num_opponents} | pot={pot_str} | call={call_str} | "
         f"p_stack={ps_str} | opp_stacks={os_str} | spr={spr_str} | "
-        f"conf={conf:.2f} | action={action} | wr={wr:.1f}%\n"
+        f"conf={conf:.2f} | action={action} | wr={wr:.1f}%{eff_part}\n"
     )
     append_log(log_file, line)
 
@@ -250,6 +252,7 @@ class PokerPopupApp(OverlayApp):
         hand_desc: str,
         color_key: str | None,
         sizing_override: str | None = None,
+        effective_wr: float | None = None,
     ):
         if not self.root.winfo_exists():
             return
@@ -268,10 +271,14 @@ class PokerPopupApp(OverlayApp):
 
         self.action_label.config(text=disp_text, bg=bg)
         self.sizing_label.config(text=sizing_hint, bg=bg)
-        self.wr_label.config(
-            text=f"Win Rate: {wr:.1f}%" if color_key is not None else "Win Rate: --",
-            bg=bg,
-        )
+        if color_key is not None:
+            if effective_wr is not None and abs(wr - effective_wr) >= 1.5:
+                wr_text = f"Équité: {effective_wr:.1f}% (brut {wr:.1f}%)"
+            else:
+                wr_text = f"Win Rate: {wr:.1f}%"
+        else:
+            wr_text = "Win Rate: --"
+        self.wr_label.config(text=wr_text, bg=bg)
         self.hand_label.config(
             text=f"Main: {hand_desc}" if color_key is not None else "Main: --",
             bg=bg,
@@ -331,9 +338,11 @@ class PokerPopupApp(OverlayApp):
 
     def _handle_extra_result(self, kind: str, payload):
         if kind == 'analysis':
-            expected_state, action_text, wr, hand_desc, color_key, sizing_override = payload
+            expected_state, action_text, wr, hand_desc, color_key, sizing_override, effective_wr = payload
             if expected_state is None or self._last_applied_state == expected_state:
-                self._set_action_display(action_text, wr, hand_desc, color_key, sizing_override)
+                self._set_action_display(
+                    action_text, wr, hand_desc, color_key, sizing_override, effective_wr=effective_wr
+                )
 
     def _format_stacks_line(
         self,
@@ -415,6 +424,10 @@ class PokerPopupApp(OverlayApp):
         info_parts.append(f"Adv: {num_opp}" + (" (auto)" if self.auto_opponents.get() and detected_opp >= 1 else ""))
         self.info_label.config(text=" | ".join(info_parts))
 
+        # Ignorer les boards partiels (1-2 cartes) pendant l'animation du flop
+        if len(board_cards) in (1, 2):
+            return
+
         cards_key = (tuple(player_cards), tuple(board_cards))
         suits_known = all(s != '?' for _, s in (player_cards[:2] + board_cards[:5]))
         required_count = (
@@ -469,6 +482,7 @@ class PokerPopupApp(OverlayApp):
         )
         action = dec['action']
         wr = dec['wr']
+        effective_wr = dec['effective_wr']
         hand_desc = dec['hand_desc']
         sizing_override = dec['sizing_hint'] or None
 
@@ -481,7 +495,7 @@ class PokerPopupApp(OverlayApp):
 
         # Pousser vers l'UI avant l'écriture disque du log pour un affichage instantané
         self._result_queue.put(
-            ('analysis', (expected_state, action_text, wr, hand_desc, color_key, sizing_override))
+            ('analysis', (expected_state, action_text, wr, hand_desc, color_key, sizing_override, effective_wr))
         )
 
         if action is not None:
@@ -502,6 +516,7 @@ class PokerPopupApp(OverlayApp):
                 player_stack=player_stack,
                 opponent_stacks=opponent_stacks,
                 spr=dec['stack_info'].get('spr'),
+                effective_wr=effective_wr,
             )
 
 
