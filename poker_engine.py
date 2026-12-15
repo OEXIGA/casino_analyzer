@@ -364,6 +364,7 @@ def _simulate_holdem_range_cached(
     n_sims: int,
     top_frac_pct: int = 100,
     bluff_w_pct: int = 100,
+    preflop_top_pct: int = 100,
 ) -> tuple[float, float]:
     """Simulation Monte Carlo vectorisée NumPy avec pondération par range adverse sans biais de look-ahead."""
     seed = zlib.crc32(repr((hole_key, board_key, num_opponents, n_sims)).encode('utf-8'))
@@ -415,7 +416,7 @@ def _simulate_holdem_range_cached(
     )
     raw_wr = round(float(np.mean(eq_vec)) * 100.0, 1)
 
-    if top_frac_pct >= 100:
+    if top_frac_pct >= 100 and preflop_top_pct >= 100:
         return raw_wr, raw_wr
 
     top_frac = max(0.05, min(1.0, top_frac_pct / 100.0))
@@ -448,6 +449,20 @@ def _simulate_holdem_range_cached(
                 bettor_curr_score,
             )
 
+        if preflop_top_pct < 100:
+            pf_frac = max(0.15, min(1.0, preflop_top_pct / 100.0))
+            bettor_pf = _PREFLOP_STRENGTH_PCT[opp_holes[:, 0, 0], opp_holes[:, 0, 1]]
+            pf_mask = bettor_pf >= (1.0 - pf_frac)
+            if int(np.sum(pf_mask)) >= 20:
+                q = float(np.quantile(bettor_curr_score[pf_mask], max(0.0, min(0.98, 1.0 - top_frac))))
+                in_val = (pf_mask & (bettor_curr_score >= q)).astype(np.float64)
+                bluff_pool = pf_mask.astype(np.float64)
+                val_mean = max(1e-6, float(np.mean(in_val)))
+                bluff_mean = max(1e-6, float(np.mean(bluff_pool)))
+                weights = (1.0 - bluff_w) * (in_val / val_mean) + bluff_w * (bluff_pool / bluff_mean)
+                range_wr = round(float(np.sum(eq_vec * weights) / np.sum(weights)) * 100.0, 1)
+                return raw_wr, range_wr
+
         q = float(np.quantile(bettor_curr_score, max(0.0, min(0.98, 1.0 - top_frac))))
         in_val = (bettor_curr_score >= q).astype(np.float64)
 
@@ -475,6 +490,7 @@ def simulate_holdem_equity(
     n_sims: int = 2500,
     top_frac_pct: int = 100,
     bluff_w_pct: int = 100,
+    preflop_top_pct: int = 100,
 ) -> tuple[float, float]:
     """Retourne (équité brute %, équité pondérée par range adverse %)."""
     if len(hole_cards) < 2:
@@ -490,6 +506,7 @@ def simulate_holdem_equity(
         max(1, int(n_sims)),
         int(top_frac_pct),
         int(bluff_w_pct),
+        int(preflop_top_pct),
     )
 
 
@@ -616,6 +633,70 @@ def get_action_thresholds(
     }
 
 
+def _classify_postflop_hand_strength(
+    hole_cards: list[tuple[str, str]],
+    board: list[tuple[str, str]],
+    category: int,
+) -> tuple[int, bool]:
+    """
+    Distingue la force réelle de la main par rapport au board :
+    retourne (effective_category, is_top_or_over_pair).
+    Évite de traiter une paire du board + petite paire comme une vraie Double Paire,
+    ou une 2e paire (ex: QQ sur K-J-9) comme une overpaire.
+    """
+    if len(board) < 3 or len(hole_cards) < 2:
+        return category, False
+
+    hole_vals = [card_value(r) for r, _ in hole_cards[:2]]
+    board_vals = [card_value(r) for r, _ in board[:5]]
+    board_counts: dict[int, int] = {}
+    for v in board_vals:
+        board_counts[v] = board_counts.get(v, 0) + 1
+    board_max_val = max(board_vals)
+    board_pairs = sorted((v for v, c in board_counts.items() if c >= 2), reverse=True)
+    board_has_trips = any(c >= 3 for c in board_counts.values())
+    hole_is_pocket_pair = (hole_vals[0] == hole_vals[1])
+
+    if category <= -1:
+        return -1, False
+
+    if category == 0:
+        if board_pairs:
+            return -1, False
+        p_val = (
+            hole_vals[0]
+            if hole_is_pocket_pair
+            else next((v for v in hole_vals if v in board_counts), -1)
+        )
+        return 0, p_val >= board_max_val
+
+    if category == 1:
+        if not board_pairs:
+            return 1, True
+        if len(board_pairs) >= 2:
+            if hole_is_pocket_pair and hole_vals[0] > board_pairs[1]:
+                return 0, hole_vals[0] >= board_max_val
+            matched = [v for v in hole_vals if v in board_counts and v not in board_pairs and v > board_pairs[1]]
+            if matched:
+                best_p = max(matched)
+                return 0, best_p >= board_max_val
+            return -1, False
+        bp = board_pairs[0]
+        my_p = (
+            hole_vals[0]
+            if (hole_is_pocket_pair and hole_vals[0] != bp)
+            else max((v for v in hole_vals if v in board_counts and v != bp), default=-1)
+        )
+        return 0, (my_p > bp and my_p >= board_max_val)
+
+    if category == 2:
+        if board_has_trips:
+            return -1, False
+        return 2, True
+
+    return category, True
+
+
 def _estimate_opponent_range(
     board_len: int,
     to_call: int | None,
@@ -624,10 +705,14 @@ def _estimate_opponent_range(
     risk_profile: str,
     pre_bet_pot: int | None = None,
     num_opponents: int = 1,
+    prior_aggression: int = 0,
+    preflop_raised: bool = False,
+    prev_street_checked: bool = False,
 ) -> tuple[int, int]:
     """
     Estime (top_frac_pct, bluff_w_pct) de la range du miseur adverse
-    en fonction de la street, du sizing relatif au pot et du ratio de tapis.
+    en fonction de la street, du sizing relatif au pot pré-mise, du ratio de tapis
+    et de l'agression accumulée sur les streets précédentes.
     """
     base_pot = pre_bet_pot if (pre_bet_pot is not None and pre_bet_pot > 0) else effective_pot
     eff_stack = stack_info.get('effective_stack')
@@ -636,46 +721,68 @@ def _estimate_opponent_range(
         if (eff_stack is not None and base_pot is not None and base_pot > 0)
         else stack_info.get('spr')
     )
-    bet_frac = (
-        to_call / effective_pot
-        if (effective_pot is not None and effective_pot > 0 and to_call is not None and to_call > 0)
+    bet_to_pre = (
+        to_call / base_pot
+        if (base_pot is not None and base_pot > 0 and to_call is not None and to_call > 0)
         else 0.5
     )
     call_ratio = stack_info.get('call_stack_ratio')
+    delayed_limped_bet = False
 
     if board_len < 3:
         is_shove = bool(
             (call_ratio is not None and call_ratio >= 0.45)
-            or (call_ratio is None and bet_frac >= 0.85)
+            or (call_ratio is None and bet_to_pre >= 1.5)
+        )
+        is_bb_limp = bool(
+            effective_pot is not None
+            and to_call is not None
+            and abs(effective_pot - 1.5 * to_call) <= 1
         )
         if is_shove:
             if spr_before_bet is not None and spr_before_bet <= 1.8:
-                top_frac, bluff_w = 0.48, 0.20
+                top_frac, bluff_w = 0.42, 0.18
             elif spr_before_bet is not None and spr_before_bet <= 3.5:
-                top_frac, bluff_w = 0.25, 0.15
+                top_frac, bluff_w = 0.22, 0.12
             else:
-                top_frac, bluff_w = 0.10, 0.10
+                top_frac, bluff_w = 0.10, 0.08
         elif call_ratio is not None and call_ratio >= 0.22:
-            top_frac, bluff_w = 0.35, 0.20
-        elif bet_frac >= 0.50:
-            top_frac, bluff_w = 0.42, 0.25
+            top_frac, bluff_w = 0.22, 0.15
+        elif not is_bb_limp and bet_to_pre >= 1.10:
+            top_frac, bluff_w = 0.24, 0.15
+        elif not is_bb_limp and bet_to_pre >= 0.65:
+            top_frac, bluff_w = 0.30, 0.18
         else:
-            top_frac, bluff_w = 0.70, 0.30
+            top_frac, bluff_w = 0.65, 0.30
     else:
-        if bet_frac <= 0.28:
-            top_frac, bluff_w = 0.55, 0.40
-        elif bet_frac <= 0.44:
-            top_frac, bluff_w = 0.40, 0.32
-        elif bet_frac <= 0.60:
-            top_frac, bluff_w = 0.28, 0.26
-        elif spr_before_bet is not None and spr_before_bet <= 1.5:
-            top_frac, bluff_w = 0.35, 0.28
+        if bet_to_pre <= 0.35:
+            top_frac, bluff_w = 0.50, 0.35
+        elif bet_to_pre <= 0.55:
+            top_frac, bluff_w = 0.36, 0.28
+        elif bet_to_pre <= 0.80:
+            top_frac, bluff_w = 0.24, 0.22
+        elif spr_before_bet is not None and spr_before_bet <= 1.0:
+            top_frac, bluff_w = 0.20, 0.18
         else:
-            top_frac, bluff_w = 0.20, 0.20
+            top_frac, bluff_w = 0.16, 0.16
 
-        if board_len >= 5:
+        delayed_limped_bet = bool(
+            board_len >= 4
+            and not preflop_raised
+            and prev_street_checked
+            and bet_to_pre <= 0.75
+        )
+        if delayed_limped_bet:
+            top_frac = max(top_frac, 0.42)
+            bluff_w = max(bluff_w, 0.32)
+        elif board_len >= 5:
             top_frac *= 0.90
             bluff_w *= 0.85
+
+    agg = 0 if delayed_limped_bet else min(3, max(0, int(prior_aggression)))
+    if agg > 0:
+        top_frac *= 0.72 ** agg
+        bluff_w *= 0.80 ** agg
 
     extra_opp = min(3, max(0, int(num_opponents) - 1))
     if extra_opp > 0:
@@ -683,14 +790,48 @@ def _estimate_opponent_range(
         bluff_w *= 0.85 ** extra_opp
 
     if risk_profile == 'prudent':
-        top_frac *= 0.88
-        bluff_w *= 0.85
+        top_frac *= 0.85
+        bluff_w *= 0.80
     elif risk_profile == 'agressif':
         top_frac = min(1.0, top_frac * 1.12)
         bluff_w = min(0.60, bluff_w * 1.15)
 
-    top_pct = max(10, min(100, int(round(top_frac * 100.0 / 5.0) * 5)))
-    bluff_pct = max(5, min(100, int(round(bluff_w * 100.0 / 5.0) * 5)))
+    min_top = 20 if (board_len >= 3 and preflop_raised) else (15 if board_len >= 3 else 10)
+    min_bluff = 10 if board_len >= 3 else 5
+    top_pct = max(min_top, min(100, int(round(top_frac * 100.0 / 5.0) * 5)))
+    bluff_pct = max(min_bluff, min(100, int(round(bluff_w * 100.0 / 5.0) * 5)))
+    return top_pct, bluff_pct
+
+
+def _estimate_check_range(
+    prior_aggression: int,
+    risk_profile: str,
+    num_opponents: int = 1,
+) -> tuple[int, int]:
+    """
+    Estime (top_frac_pct, bluff_w_pct) sur une street en check/parole après
+    une ou plusieurs streets d'agression adverse (évite le reset à 100% aléatoire).
+    """
+    if prior_aggression <= 1:
+        top_frac, bluff_w = 0.45, 0.30
+    elif prior_aggression == 2:
+        top_frac, bluff_w = 0.25, 0.20
+    else:
+        top_frac, bluff_w = 0.18, 0.15
+
+    extra_opp = min(3, max(0, int(num_opponents) - 1))
+    if extra_opp > 0:
+        top_frac *= 0.88 ** extra_opp
+
+    if risk_profile == 'prudent':
+        top_frac *= 0.85
+        bluff_w *= 0.80
+    elif risk_profile == 'agressif':
+        top_frac = min(1.0, top_frac * 1.12)
+        bluff_w = min(0.60, bluff_w * 1.15)
+
+    top_pct = max(15, min(100, int(round(top_frac * 100.0 / 5.0) * 5)))
+    bluff_pct = max(10, min(100, int(round(bluff_w * 100.0 / 5.0) * 5)))
     return top_pct, bluff_pct
 
 
@@ -761,21 +902,44 @@ def recommend_poker_decision(
     opponent_stacks: list[int] | None = None,
     n_sims: int = 2500,
     strategy_cfg: dict | None = None,
+    prior_aggression: int = 0,
+    preflop_raised: bool = False,
+    prev_street_checked: bool = False,
+    max_callable_pot: int | None = None,
 ) -> dict:
     """
     Évalue la main, les tapis, le SPR et retourne un dictionnaire complet de décision :
     {action, wr, effective_wr, hand_desc, category, sizing_hint, stack_info, pot_odds, risk_note}.
     """
-    if pot is not None and pot > 0 and to_call is not None and to_call > 0:
-        if pot < to_call:
-            effective_pot = pot + to_call
-            pre_bet_pot = pot
+    n_opp = max(1, int(num_opponents))
+    valid_opp = [int(s) for s in (opponent_stacks or []) if s is not None and s > 0]
+    max_opp = max(valid_opp) if valid_opp else None
+    call_pot = pot
+    if (
+        call_pot is not None
+        and call_pot > 0
+        and to_call is not None
+        and to_call > 0
+        and n_opp == 1
+        and player_stack is not None
+        and player_stack > 0
+        and to_call >= player_stack
+    ):
+        if max_callable_pot is not None and max_callable_pot > 0 and call_pot > max_callable_pot:
+            call_pot = max_callable_pot
+        elif len(valid_opp) == 1 and max_opp is not None and max_opp > player_stack and call_pot > max_opp:
+            call_pot = max(to_call, call_pot - (max_opp - player_stack))
+
+    if call_pot is not None and call_pot > 0 and to_call is not None and to_call > 0:
+        if call_pot < to_call:
+            effective_pot = call_pot + to_call
+            pre_bet_pot = call_pot
         else:
-            effective_pot = pot
-            pre_bet_pot = (pot - to_call) if (pot - to_call) >= max(10, int(0.15 * pot)) else pot
+            effective_pot = call_pot
+            pre_bet_pot = (call_pot - to_call) if (call_pot - to_call) >= max(10, int(0.05 * call_pot)) else call_pot
     else:
-        effective_pot = pot
-        pre_bet_pot = pot
+        effective_pot = call_pot
+        pre_bet_pot = call_pot
     if len(hole_cards) < 2:
         return {
             'action': None,
@@ -795,7 +959,6 @@ def recommend_poker_decision(
     all_in_min_equity = float(cfg.get('all_in_min_equity', 88.0))
     all_in_max_spr = float(cfg.get('all_in_max_spr', 1.8))
 
-    n_opp = max(1, int(num_opponents))
     raw_cards = list(hole_cards[:2]) + list(board[:5])
     unknown_suits = count_unknown_suits(raw_cards)
     norm = _normalize_visible_cards(raw_cards)
@@ -808,6 +971,12 @@ def recommend_poker_decision(
     pot_odds = calculate_pot_odds(effective_pot, to_call)
     thresholds = get_action_thresholds(n_opp, len(norm_board), risk_profile=risk_profile)
 
+    preflop_top_pct = (
+        (45 if risk_profile == 'prudent' else (50 if risk_profile == 'equilibre' else 60))
+        if (postflop and preflop_raised)
+        else 100
+    )
+
     if can_check is False and to_call is not None and to_call > 0:
         top_pct, bluff_pct = _estimate_opponent_range(
             board_len=len(norm_board),
@@ -817,6 +986,9 @@ def recommend_poker_decision(
             risk_profile=risk_profile,
             pre_bet_pot=pre_bet_pot,
             num_opponents=n_opp,
+            prior_aggression=prior_aggression,
+            preflop_raised=preflop_raised,
+            prev_street_checked=prev_street_checked,
         )
         wr, range_wr = simulate_holdem_equity(
             norm_hole,
@@ -825,6 +997,22 @@ def recommend_poker_decision(
             n_sims=n_sims,
             top_frac_pct=top_pct,
             bluff_w_pct=bluff_pct,
+            preflop_top_pct=preflop_top_pct,
+        )
+    elif prior_aggression >= 1:
+        top_pct, bluff_pct = _estimate_check_range(
+            prior_aggression=prior_aggression,
+            risk_profile=risk_profile,
+            num_opponents=n_opp,
+        )
+        wr, range_wr = simulate_holdem_equity(
+            norm_hole,
+            norm_board,
+            n_opp,
+            n_sims=n_sims,
+            top_frac_pct=top_pct,
+            bluff_w_pct=bluff_pct,
+            preflop_top_pct=preflop_top_pct,
         )
     else:
         wr = simulate_holdem(norm_hole, norm_board, n_opp, n_sims=n_sims)
@@ -832,6 +1020,12 @@ def recommend_poker_decision(
 
     suit_pen = (2.5 if postflop else 1.0) if unknown_suits > 0 else 0.0
     effective_wr = max(0.0, round(range_wr - suit_pen, 1))
+
+    effective_category, is_top_or_over_pair = (
+        _classify_postflop_hand_strength(norm_hole, norm_board, category)
+        if postflop
+        else (category, False)
+    )
 
     # Conditions d'autorisation du ALL-IN
     spr = stack_info.get('spr')
@@ -844,37 +1038,49 @@ def recommend_poker_decision(
         and norm_hole[0][0] in ('A', 'K', 'Q')
     )
 
+    eff_all_in_max_spr = (
+        min(all_in_max_spr, 1.0)
+        if risk_profile == 'prudent'
+        else (min(all_in_max_spr, 1.4) if risk_profile == 'equilibre' else all_in_max_spr)
+    )
+    all_in_eq_adj = 6.0 if risk_profile == 'prudent' else (-4.0 if risk_profile == 'agressif' else 0.0)
+
     multiway_allin_bonus = 4.0 * min(3, max(0, n_opp - 1))
     if not postflop:
         short_stack_all_in = spr is not None and (
-            (spr <= 1.2 and effective_wr >= fair_eq + 4.0)
-            or (spr <= all_in_max_spr and effective_wr >= fair_eq + 10.0)
-            or (is_premium_pair and spr <= 3.5 and effective_wr >= fair_eq + 18.0)
+            (spr <= min(1.0, eff_all_in_max_spr) and effective_wr >= fair_eq + 4.0 + all_in_eq_adj)
+            or (spr <= eff_all_in_max_spr and effective_wr >= fair_eq + 10.0 + all_in_eq_adj)
+            or (is_premium_pair and spr <= (2.5 if risk_profile == 'prudent' else 3.5) and effective_wr >= fair_eq + 18.0 + all_in_eq_adj)
         )
     else:
+        tp_max_spr = min(eff_all_in_max_spr, 0.9 if risk_profile == 'prudent' else 1.2)
         short_stack_all_in = spr is not None and (
             (
-                spr <= 1.0
-                and effective_wr >= fair_eq + 12.0 + multiway_allin_bonus
-                and (category >= 0 or effective_wr >= 68.0)
+                effective_category >= 1
+                and spr <= eff_all_in_max_spr
+                and effective_wr >= fair_eq + 14.0 + multiway_allin_bonus + all_in_eq_adj
             )
             or (
-                spr <= all_in_max_spr
-                and effective_wr >= fair_eq + 18.0 + multiway_allin_bonus
-                and (
-                    (category >= 1)
-                    or (n_opp == 1 and category >= 0)
-                    or (effective_wr >= 74.0)
-                )
+                effective_category == 0
+                and is_top_or_over_pair
+                and n_opp == 1
+                and spr <= tp_max_spr
+                and effective_wr >= fair_eq + 18.0 + multiway_allin_bonus + all_in_eq_adj
+            )
+            or (
+                effective_category == 0
+                and not is_top_or_over_pair
+                and spr <= 0.45
+                and effective_wr >= fair_eq + 16.0 + multiway_allin_bonus + all_in_eq_adj
             )
         )
 
     monster_postflop_all_in = (
         postflop
-        and category >= 2
+        and effective_category >= 2
         and wr >= all_in_min_equity
-        and effective_wr >= 78.0
-        and (spr is None or spr <= 3.5)
+        and effective_wr >= (82.0 if risk_profile == 'prudent' else 78.0)
+        and (spr is None or spr <= (2.5 if risk_profile == 'prudent' else 3.5))
     )
 
     can_all_in = (
@@ -885,7 +1091,12 @@ def recommend_poker_decision(
     )
 
     # Prudence post-flop : RAISE FORT exige une vraie main faite (ou très forte équité)
-    made_hand_ok = (not postflop) or (category >= 1) or (category == 0 and effective_wr >= 72.0) or (effective_wr >= 82.0)
+    made_hand_ok = (
+        (not postflop)
+        or (effective_category >= 1)
+        or (effective_category == 0 and is_top_or_over_pair and effective_wr >= 72.0)
+        or (effective_wr >= 84.0)
+    )
 
     if can_check is True or to_call == 0:
         if can_all_in:
@@ -963,6 +1174,8 @@ def recommend_poker_decision(
         risk_notes.append(f"vs mise: {effective_wr:.1f}%")
     if unknown_suits > 0:
         risk_notes.append("enseigne(s) incertaine(s)")
+    if prior_aggression >= 1:
+        risk_notes.append(f"agression adv: {prior_aggression}")
     if spr is not None:
         risk_notes.append(f"SPR {spr:.1f}")
 
@@ -990,6 +1203,10 @@ def recommend_poker_action(
     opponent_stacks: list[int] | None = None,
     n_sims: int = 2500,
     strategy_cfg: dict | None = None,
+    prior_aggression: int = 0,
+    preflop_raised: bool = False,
+    prev_street_checked: bool = False,
+    max_callable_pot: int | None = None,
 ) -> tuple[str | None, float, str]:
     """
     Wrapper compatible retournant (action_label, win_rate_pct, hand_description),
@@ -1006,5 +1223,9 @@ def recommend_poker_action(
         opponent_stacks=opponent_stacks,
         n_sims=n_sims,
         strategy_cfg=strategy_cfg,
+        prior_aggression=prior_aggression,
+        preflop_raised=preflop_raised,
+        prev_street_checked=prev_street_checked,
+        max_callable_pot=max_callable_pot,
     )
     return dec['action'], dec['wr'], dec['hand_desc']

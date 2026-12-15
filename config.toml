@@ -21,7 +21,7 @@ alpha = 0.93
 window_position = "+40+40"
 hit_soft_17 = false
 das = true
-resplit = false
+resplit = true
 
 [poker]
 log_file = "detections.log"
@@ -31,7 +31,7 @@ window_position = "+40+40"
 num_opponents = 2
 n_sims = 2500
 # Profil de risque : "prudent", "equilibre", "agressif"
-risk_profile = "equilibre"
+risk_profile = "prudent"
 # Autoriser ou non les recommandations ALL-IN (sinon plafonné à RAISE FORT)
 allow_all_in = true
 # Équité minimale (%) pour un ALL-IN post-flop avec main très forte
