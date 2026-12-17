@@ -72,6 +72,7 @@ def load_config() -> dict:
             'click_delay_ms': 150,
             'preset_delay_ms': 180,
             'action_cooldown_ms': 1200,
+            'replay_cooldown_ms': 3500,
         },
         'draw_poker': {
             'log_file': 'detections.log',

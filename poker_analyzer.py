@@ -51,6 +51,7 @@ _POKER_BTN_LABELS = {
     'call': 'Suivre',
     'all_in_call': 'Tapis',
     'raise': 'Relancer',
+    'replay': 'Rejouer',
     'size_min': 'Min',
     'size_half': '1/2',
     'size_pot': 'Pot',
@@ -110,6 +111,7 @@ class PokerPopupApp(OverlayApp):
         'CALL': ("SUIVRE", "Suivre / contrôle de pot"),
         'CHECK': ("PAROLE", "Check gratuit — aucun risque"),
         'FOLD': ("SE COUCHER", "Trop risqué / main trop faible"),
+        'REJOUER': ("REJOUER", "Partie terminée — relance"),
         None: ("--", ""),
     }
 
@@ -131,6 +133,7 @@ class PokerPopupApp(OverlayApp):
         self._click_delay_ms = max(40, int(pk_cfg.get('click_delay_ms', 150)))
         self._preset_delay_ms = max(40, int(pk_cfg.get('preset_delay_ms', 180)))
         self._action_cooldown_ms = max(300, int(pk_cfg.get('action_cooldown_ms', 1200)))
+        self._replay_cooldown_ms = max(1000, int(pk_cfg.get('replay_cooldown_ms', 3500)))
 
         action_colors = {
             'ALL-IN': colors.get('all_in', '#9333ea'),
@@ -139,6 +142,7 @@ class PokerPopupApp(OverlayApp):
             'CALL': colors.get('call', '#1d4ed8'),
             'CHECK': colors.get('check', '#0f766e'),
             'FOLD': colors.get('fold', '#991b1b'),
+            'REJOUER': colors.get('raise_fort', '#15803d'),
             None: colors.get('default', '#1e293b'),
             'default': colors.get('default', '#1e293b'),
         }
@@ -179,6 +183,7 @@ class PokerPopupApp(OverlayApp):
         self._last_decision: dict | None = None
         self._last_acted_key = None
         self._last_click_ts: float = 0.0
+        self._last_replay_click_ts: float = 0.0
 
         self._pending_state = None
         self._pending_count = 0
@@ -581,6 +586,19 @@ class PokerPopupApp(OverlayApp):
 
     def _manual_click_action(self):
         res = self._last_ui_res
+        if res:
+            replay_btn = res.get('buttons', {}).get('replay')
+            if replay_btn and replay_btn.get('enabled'):
+                excluded = self._get_own_window_rects()
+                self._run_click_async(
+                    lambda: self.automator.click_button(
+                        replay_btn,
+                        excluded_rects=excluded,
+                        abort_event=self._abort_event,
+                    ),
+                    "Clic Rejouer",
+                )
+                return
         dec = self._last_decision
         if not res or not dec or not dec.get('action'):
             self.auto_status_label.config(text="Aucune décision active", fg='#fca5a5')
@@ -710,7 +728,10 @@ class PokerPopupApp(OverlayApp):
         elif kind == 'click_done':
             ok, msg, action_desc, executed_action = payload
             self._click_busy = False
-            self._last_click_ts = time.monotonic()
+            now = time.monotonic()
+            self._last_click_ts = now
+            if ok and 'Rejouer' in action_desc:
+                self._last_replay_click_ts = now
             if ok and executed_action:
                 self.session_stats.record_action(executed_action)
                 if self.root.winfo_exists():
@@ -760,19 +781,27 @@ class PokerPopupApp(OverlayApp):
         opp_stacks = list(res.get('opponent_stacks') or [])
         conf = float(res.get('conf', 0.0) or 0.0)
         is_my_turn = bool(res.get('is_my_turn', False))
+        game_over = bool(res.get('game_over', False))
         buttons = res.get('buttons', {})
         money = res.get('money', {})
         session_profit = money.get('session_profit')
 
         self._last_ui_res = res
         self.session_stats.update_profit(session_profit)
-        if len(player_cards) >= 2:
+        if len(player_cards) >= 2 and not game_over and 'replay' not in buttons:
             self.session_stats.record_hand(tuple(player_cards[:2]))
+        if len(player_cards) >= 2 and is_my_turn:
+            self._last_replay_click_ts = 0.0
         if self.root.winfo_exists():
             self.session_label.config(text=self.session_stats.format_summary())
-            turn_s = "\u25b6 À vous" if is_my_turn else "En attente"
+            if game_over or 'replay' in buttons:
+                turn_s = "Fin de partie"
+                btn_keys = ('replay',) if 'replay' in buttons else ('fold', 'check', 'call', 'all_in_call', 'raise')
+            else:
+                turn_s = "\u25b6 À vous" if is_my_turn else "En attente"
+                btn_keys = ('fold', 'check', 'call', 'all_in_call', 'raise')
             btn_parts = []
-            for k in ('fold', 'check', 'call', 'all_in_call', 'raise'):
+            for k in btn_keys:
                 if k in buttons:
                     mark = "\u2713" if buttons[k].get('enabled') else "\u2717"
                     amt = buttons[k].get('amount')
@@ -782,6 +811,31 @@ class PokerPopupApp(OverlayApp):
                     btn_parts.append(f"{lbl} {mark}")
             btn_str = " · ".join(btn_parts) if btn_parts else "--"
             self.ui_buttons_label.config(text=f"{turn_s} | {btn_str}")
+
+        replay_btn = buttons.get('replay')
+        if replay_btn and replay_btn.get('enabled'):
+            self._reset_detection_state()
+            self._set_action_display("REJOUER", 0.0, "--", 'REJOUER')
+            if self._auto_play and not self._click_busy and self._auto_running:
+                if is_escape_pressed():
+                    self._set_auto_play(False, "Arrêt d'urgence (ESC)")
+                    return
+                now = time.monotonic()
+                if (
+                    (now - self._last_replay_click_ts) * 1000.0 >= self._replay_cooldown_ms
+                    and (now - self._last_click_ts) * 1000.0 >= self._action_cooldown_ms
+                ):
+                    self._last_replay_click_ts = now
+                    excluded = self._get_own_window_rects()
+                    self._run_click_async(
+                        lambda: self.automator.click_button(
+                            replay_btn,
+                            excluded_rects=excluded,
+                            abort_event=self._abort_event,
+                        ),
+                        "Auto Rejouer",
+                    )
+            return
 
         if self.auto_opponents.get() and detected_opp >= 1:
             clamped = max(1, min(8, detected_opp))

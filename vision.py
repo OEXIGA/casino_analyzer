@@ -2419,6 +2419,7 @@ class PokerVisionDetector:
         self._last_conf: float = 0.0
         self._last_buttons: dict[str, dict] = {}
         self._last_is_my_turn: bool = False
+        self._last_game_over: bool = False
         self._last_status_text: str = ''
         self._last_money: dict = {
             'pot': None,
@@ -2447,6 +2448,7 @@ class PokerVisionDetector:
         self._last_conf = 0.0
         self._last_buttons = {}
         self._last_is_my_turn = False
+        self._last_game_over = False
         self._last_status_text = ''
         self._last_money = {
             'pot': None,
@@ -2598,6 +2600,7 @@ class PokerVisionDetector:
         empty = {
             'buttons': {},
             'is_my_turn': False,
+            'is_game_over': False,
             'can_check': None,
             'to_call': None,
             'status_text': '',
@@ -2633,6 +2636,7 @@ class PokerVisionDetector:
         status_item = None
         status_is_my_turn = False
         status_folded_or_waiting = False
+        status_game_over = False
         status_pot = None
         status_can_check = False
         blinds_label = None
@@ -2641,9 +2645,19 @@ class PokerVisionDetector:
         for it in items:
             norm = it['norm']
             raw = it['raw']
-            if 'avous' in norm or 'vousetescouche' in norm or 'attendez' in norm or 'coucheattendez' in norm:
+            if (
+                'avous' in norm
+                or 'vousetescouche' in norm
+                or 'attendez' in norm
+                or 'coucheattendez' in norm
+                or 'partietermine' in norm
+                or 'termine' in norm
+            ):
                 status_item = it
-                if 'vousetescouche' in norm or 'attendez' in norm or 'coucheattendez' in norm:
+                if 'partietermine' in norm or 'termine' in norm:
+                    status_game_over = True
+                    status_folded_or_waiting = True
+                elif 'vousetescouche' in norm or 'attendez' in norm or 'coucheattendez' in norm:
                     status_folded_or_waiting = True
                 elif 'avous' in norm:
                     status_is_my_turn = True
@@ -2779,6 +2793,7 @@ class PokerVisionDetector:
         return {
             'buttons': buttons,
             'is_my_turn': is_my_turn,
+            'is_game_over': status_game_over,
             'can_check': can_check,
             'to_call': to_call,
             'status_text': status_item['raw'] if status_item else '',
@@ -2787,6 +2802,56 @@ class PokerVisionDetector:
             'session_profit': session_profit,
             'raise_amount': raise_input,
         }
+
+    def detect_replay_modal(self, full_img: Image.Image, boxes: dict) -> dict | None:
+        """Détecte le bouton vert 'Rejouer' dans la modale centrale de fin de partie."""
+        w, h = full_img.size
+        if w < 100 or h < 100:
+            return None
+        mx0, my0, mx1, my1 = (int(w * 0.40), int(h * 0.34), int(w * 0.78), int(h * 0.74))
+        board_box = boxes.get('board') if boxes else None
+        if board_box is not None:
+            bx0, by0, bx1, by1 = board_box
+            bw = max(1.0, float(bx1 - bx0))
+            bh = max(1.0, float(by1 - by0))
+            cx0 = max(0, int(bx0 - 0.12 * bw))
+            cy0 = max(0, int(by0 - 0.25 * bh))
+            cx1 = min(w, int(bx1 + 0.12 * bw))
+            cy1 = min(h, int(by1 + 1.25 * bh))
+            if (cx1 - cx0) >= 120 and (cy1 - cy0) >= 100:
+                mx0, my0, mx1, my1 = cx0, cy0, cx1, cy1
+
+        actions_box = boxes.get('actions') if boxes else None
+        if actions_box is not None and actions_box[2] < int(w * 0.45):
+            mx0 = max(mx0, int(actions_box[2]) + 5)
+
+        if mx1 - mx0 < 60 or my1 - my0 < 60:
+            return None
+
+        arr = np.asarray(full_img.crop((mx0, my0, mx1, my1)).convert('RGB'), dtype=np.uint8)
+        mw = arr.shape[1]
+        scale = 2.0 if mw < 550 else (1.2 if mw < 800 else 1.0)
+        items = BlackjackVisionDetector._run_scaled_ocr(arr, scale, self.ocr_conf_threshold)
+        best = None
+        for it in items:
+            norm = it['norm']
+            if 'retour' in norm or 'quitter' in norm:
+                continue
+            if any(k in norm for k in ('rejouer', 'rejou', 'nouvellepartie')):
+                enabled = _is_poker_button_enabled(arr, it['x0'], it['y0'], it['x1'], it['y1'], 'raise')
+                bbox = (mx0 + int(round(it['x0'])), my0 + int(round(it['y0'])),
+                        mx0 + int(round(it['x1'])), my0 + int(round(it['y1'])))
+                cand = {
+                    'label': it['raw'],
+                    'bbox': bbox,
+                    'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                    'enabled': enabled,
+                    'conf': it['conf'],
+                    'amount': None,
+                }
+                if best is None or cand['conf'] > best['conf']:
+                    best = cand
+        return best
 
     def detect_action_state(self, pil_img: Image.Image) -> tuple[bool | None, int | None]:
         panel = self.detect_action_panel_full(pil_img)
@@ -2892,6 +2957,7 @@ class PokerVisionDetector:
                 },
                 'buttons': dict(self._last_buttons),
                 'is_my_turn': self._last_is_my_turn,
+                'game_over': bool(self._last_game_over or ('replay' in self._last_buttons)),
                 'status_text': self._last_status_text,
                 'money': dict(self._last_money),
                 'zone_boxes': boxes,
@@ -2914,8 +2980,12 @@ class PokerVisionDetector:
                 crops['actions'],
                 offset=(boxes['actions'][0], boxes['actions'][1]),
             )
+            prev_replay = self._last_buttons.get('replay')
             self._last_buttons = panel['buttons']
+            if prev_replay is not None and 'replay' not in self._last_buttons:
+                self._last_buttons['replay'] = prev_replay
             self._last_is_my_turn = panel['is_my_turn']
+            self._last_game_over = bool(panel.get('is_game_over', False))
             self._last_status_text = panel['status_text']
             self._last_can_check = panel['can_check']
             self._last_to_call = panel['to_call']
@@ -2924,6 +2994,16 @@ class PokerVisionDetector:
             self._last_money['blinds'] = panel['blinds']
             self._last_money['session_profit'] = panel['session_profit']
             self._last_money['raise_amount'] = panel['raise_amount']
+
+        if self._last_game_over or (not self._last_is_my_turn and self._last_opponents == 0):
+            if force or changed['actions'] or changed['board'] or changed['opponents'] or ui_periodic:
+                replay_btn = self.detect_replay_modal(full_img, boxes)
+                if replay_btn is not None:
+                    self._last_buttons['replay'] = replay_btn
+                else:
+                    self._last_buttons.pop('replay', None)
+        else:
+            self._last_buttons.pop('replay', None)
 
         # Tapis joueur (zone dédiée si calibrée, sinon bas de la zone joueur hors cartes blanches)
         if zones.get('player_stack') is not None:
@@ -2991,6 +3071,7 @@ class PokerVisionDetector:
             },
             'buttons': dict(self._last_buttons),
             'is_my_turn': self._last_is_my_turn,
+            'game_over': bool(self._last_game_over or ('replay' in self._last_buttons)),
             'status_text': self._last_status_text,
             'money': dict(self._last_money),
             'zone_boxes': boxes,

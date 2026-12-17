@@ -1,201 +1,3 @@
-2026-12-17 15:16:12 | P=10♠,9♥ | B=- | opp=1 | pot=75 | call=check | p_stack=655 | opp_stacks=655,115,25 | spr=8.7 | conf=1.00 | action=CHECK | wr=52.1% | eff=52.1%
-2026-12-17 15:16:16 | P=10♠,9♥ | B=- | opp=1 | pot=75 | call=check | p_stack=730 | opp_stacks=655,115,25 | spr=8.7 | conf=1.00 | action=CHECK | wr=52.1% | eff=52.1%
-2026-12-17 15:16:21 | P=7♥,4♦ | B=- | opp=2 | pot=120 | call=check | p_stack=690 | opp_stacks=575,115,80 | spr=4.8 | conf=1.00 | action=CHECK | wr=25.0% | eff=25.0%
-2026-12-17 15:16:22 | P=7♥,4♦ | B=- | opp=2 | pot=120 | call=40 | p_stack=690 | opp_stacks=575,115,80 | spr=4.8 | conf=1.00 | action=FOLD | wr=25.0% | eff=22.4%
-2026-12-17 15:16:31 | P=10♥,Q♠ | B=- | opp=1 | pot=120 | call=80 | p_stack=690 | opp_stacks=655,35,40,80 | spr=5.5 | conf=0.99 | action=CALL | wr=58.5% | eff=45.7%
-2026-12-17 15:16:34 | P=10♥,Q♠ | B=- | opp=2 | pot=200 | call=check | p_stack=610 | opp_stacks=655,35,40,80 | spr=3.0 | conf=0.99 | action=CHECK | wr=41.2% | eff=41.2%
-2026-12-17 15:16:35 | P=10♥,Q♠ | B=- | opp=1 | pot=200 | call=check | p_stack=610 | opp_stacks=655,35,40,80 | spr=3.0 | conf=0.99 | action=CHECK | wr=58.5% | eff=58.5%
-2026-12-17 15:16:37 | P=10♥,Q♠ | B=3♣,5♣,A♠ | opp=1 | pot=200 | call=check | p_stack=610 | opp_stacks=655,35 | spr=3.0 | conf=1.00 | action=CHECK | wr=38.5% | eff=38.5%
-2026-12-17 15:16:39 | P=10♥,Q♠ | B=3♣,5♣,A♠ | opp=1 | pot=235 | call=35 | p_stack=610 | opp_stacks=655,35 | spr=2.6 | conf=1.00 | action=CALL | wr=38.5% | eff=25.4%
-2026-12-17 15:16:41 | P=10♥,Q♠ | B=3♣,5♣,A♠ | opp=1 | pot=270 | call=check | p_stack=575 | opp_stacks=655,35 | spr=2.1 | conf=1.00 | action=CHECK | wr=38.5% | eff=38.5%
-2026-12-17 15:16:42 | P=10♥,Q♠ | B=3♣,5♣,A♠,8♣ | opp=1 | pot=270 | call=check | p_stack=575 | opp_stacks=655,35 | spr=2.1 | conf=1.00 | action=CHECK | wr=29.2% | eff=29.2%
-2026-12-17 15:16:42 | P=10♥,Q♠ | B=3♣,5♣,A♠,8♣,8♦ | opp=1 | pot=270 | call=check | p_stack=575 | opp_stacks=655 | spr=2.1 | conf=1.00 | action=CHECK | wr=31.9% | eff=31.9%
-2026-12-17 15:16:45 | P=10♥,Q♠ | B=3♣,5♣,A♠,8♣,8♦ | opp=1 | pot=270 | call=check | p_stack=575 | opp_stacks=655,270 | spr=2.1 | conf=1.00 | action=CHECK | wr=31.9% | eff=31.9%
-2026-12-17 15:16:51 | P=6♠,K♥ | B=- | opp=2 | pot=120 | call=check | p_stack=495 | opp_stacks=655,230,40 | spr=4.1 | conf=0.99 | action=CHECK | wr=35.2% | eff=35.2%
-2026-12-17 15:16:52 | P=6♠,K♥ | B=- | opp=1 | pot=120 | call=check | p_stack=495 | opp_stacks=655,230,40 | spr=4.1 | conf=0.99 | action=CHECK | wr=54.3% | eff=54.3%
-2026-12-17 15:16:54 | P=6♠,K♥ | B=- | opp=1 | pot=160 | call=check | p_stack=495 | opp_stacks=655,230,40 | spr=3.1 | conf=0.99 | action=CHECK | wr=54.3% | eff=54.3%
-2026-12-17 15:16:56 | P=6♠,K♥ | B=- | opp=1 | pot=160 | call=check | p_stack=495 | opp_stacks=655,190 | spr=3.1 | conf=0.99 | action=CHECK | wr=54.3% | eff=54.3%
-2026-12-17 15:16:56 | P=6♠,K♥ | B=4♥,8♦,5♠ | opp=1 | pot=160 | call=check | p_stack=495 | opp_stacks=655,190 | spr=3.1 | conf=1.00 | action=CHECK | wr=48.2% | eff=48.2%
-2026-12-17 15:16:58 | P=6♠,K♥ | B=4♥,8♦,5♠ | opp=1 | pot=244 | call=84 | p_stack=495 | opp_stacks=655,190 | spr=2.0 | conf=1.00 | action=CALL | wr=48.2% | eff=33.4%
-2026-12-17 15:17:02 | P=6♠,K♥ | B=4♥,8♦,5♠,7♠ | opp=1 | pot=328 | call=check | p_stack=411 | opp_stacks=655,190 | spr=1.2 | conf=0.98 | action=ALL-IN | wr=87.8% | eff=87.8%
-2026-12-17 15:17:06 | P=6♠,K♥ | B=4♥,8♦,5♠,7♠ | opp=1 | pot=408 | call=check | p_stack=331 | opp_stacks=655,190 | spr=0.8 | conf=0.98 | action=ALL-IN | wr=87.8% | eff=87.8%
-2026-12-17 15:17:07 | P=6♠,K♥ | B=4♥,8♦,5♠,7♠ | opp=1 | pot=488 | call=check | p_stack=331 | opp_stacks=655,190 | spr=0.7 | conf=0.98 | action=ALL-IN | wr=87.8% | eff=87.8%
-2026-12-17 15:17:08 | P=6♠,K♥ | B=4♥,8♦,5♠,7♠,3♦ | opp=1 | pot=488 | call=check | p_stack=331 | opp_stacks=655,26 | spr=0.7 | conf=0.99 | action=ALL-IN | wr=92.9% | eff=92.9%
-2026-12-17 15:17:17 | P=6♠,K♥ | B=4♥,8♦,5♠,7♠,3♦ | opp=1 | pot=568 | call=check | p_stack=251 | opp_stacks=655,26 | spr=0.4 | conf=0.99 | action=ALL-IN | wr=92.9% | eff=92.9%
-2026-12-17 15:17:18 | P=6♠,K♥ | B=4♥,8♦,5♠,7♠,3♦ | opp=1 | pot=594 | call=check | p_stack=845 | opp_stacks=655,26 | spr=1.1 | conf=0.99 | action=ALL-IN | wr=92.9% | eff=92.9%
-2026-12-17 15:17:24 | P=K♠,K♥ | B=- | opp=1 | pot=120 | call=40 | p_stack=805 | opp_stacks=575,80 | spr=4.8 | conf=0.99 | action=RAISE FORT | wr=81.9% | eff=80.2%
-2026-12-17 15:17:29 | P=K♠,K♥ | B=- | opp=1 | pot=160 | call=check | p_stack=765 | opp_stacks=575,80 | spr=3.6 | conf=0.99 | action=RAISE FORT | wr=81.9% | eff=81.9%
-2026-12-17 15:17:30 | P=K♠,K♥ | B=- | opp=1 | pot=735 | call=575 | p_stack=765 | opp_stacks=575,80 | spr=0.8 | conf=0.99 | action=ALL-IN | wr=81.9% | eff=74.2%
-2026-12-17 15:17:34 | P=K♠,K♥ | B=K♣,J♠,5♦ | opp=1 | pot=1310 | call=check | p_stack=190 | opp_stacks=- | spr=0.1 | conf=0.99 | action=ALL-IN | wr=95.6% | eff=95.6%
-2026-12-17 15:17:35 | P=K♠,K♥ | B=K♣,J♠,5♦,A♦ | opp=1 | pot=1310 | call=check | p_stack=190 | opp_stacks=- | spr=0.1 | conf=0.99 | action=ALL-IN | wr=94.6% | eff=94.6%
-2026-12-17 15:17:36 | P=K♠,K♥ | B=K♣,J♠,5♦,A♦,Q♣ | opp=1 | pot=1310 | call=check | p_stack=190 | opp_stacks=- | spr=0.1 | conf=0.99 | action=ALL-IN | wr=82.4% | eff=82.4%
-2026-12-17 15:17:39 | P=K♠,K♥ | B=K♣,J♠,5♦,A♦,Q♣ | opp=2 | pot=1310 | call=check | p_stack=190 | opp_stacks=1310 | spr=0.1 | conf=0.99 | action=ALL-IN | wr=68.9% | eff=68.9%
-2026-12-17 15:17:44 | P=3♦,Q♥ | B=- | opp=1 | pot=120 | call=check | p_stack=110 | opp_stacks=1270 | spr=0.9 | conf=1.00 | action=CHECK | wr=48.4% | eff=48.4%
-2026-12-17 15:17:45 | P=3♦,Q♥ | B=- | opp=1 | pot=120 | call=check | p_stack=230 | opp_stacks=1270 | spr=1.9 | conf=1.00 | action=CHECK | wr=48.4% | eff=48.4%
-2026-12-17 15:17:51 | P=K♣,A♣ | B=- | opp=1 | pot=180 | call=60 | p_stack=170 | opp_stacks=1270 | spr=0.9 | conf=1.00 | action=ALL-IN | wr=67.8% | eff=67.7%
-2026-12-17 15:17:53 | P=K♣,A♣ | B=- | opp=1 | pot=240 | call=check | p_stack=110 | opp_stacks=1270 | spr=0.5 | conf=1.00 | action=ALL-IN | wr=67.8% | eff=67.8%
-2026-12-17 15:17:55 | P=K♣,A♣ | B=- | opp=1 | pot=1390 | call=110 | p_stack=110 | opp_stacks=1270 | spr=0.1 | conf=1.00 | action=CALL | wr=67.8% | eff=68.2%
-2026-12-17 15:17:57 | P=K♣,A♣ | B=- | opp=1 | pot=1500 | call=check | p_stack=- | opp_stacks=1270 | spr=0.8 | conf=1.00 | action=ALL-IN | wr=67.8% | eff=67.8%
-2026-12-17 15:17:57 | P=K♣,A♣ | B=9♦,10♥,5♠ | opp=1 | pot=1500 | call=check | p_stack=- | opp_stacks=- | spr=- | conf=1.00 | action=CHECK | wr=50.7% | eff=50.7%
-2026-12-17 15:17:58 | P=K♣,A♣ | B=9♦,10♥,5♠,9♠ | opp=1 | pot=1500 | call=check | p_stack=- | opp_stacks=- | spr=- | conf=0.99 | action=CHECK | wr=56.6% | eff=56.6%
-2026-12-17 15:17:59 | P=K♣,A♣ | B=9♦,10♥,5♠,9♠,3♦ | opp=1 | pot=1500 | call=check | p_stack=- | opp_stacks=- | spr=- | conf=0.99 | action=CHECK | wr=51.5% | eff=51.5%
-2026-12-17 15:18:37 | D=5 | P=5,2 | conf=0.91 | action=HIT | stand=-0.167 hit=-0.007 double=-0.203
-2026-12-17 15:18:40 | D=5 | P=5,2,A | conf=1.00 | action=STAND | stand=+0.200 hit=+0.148
-2026-12-17 15:18:42 | D=5,10 | P=5,2,A | conf=1.00 | action=STAND | stand=+0.200 hit=+0.148
-2026-12-17 15:18:43 | D=5,10,K | P=5,2,A | conf=0.99 | action=STAND | stand=+0.200 hit=+0.148
-2026-12-17 15:18:46 | D=5,10,K | P=5,2,A | conf=1.00 | action=STAND | stand=+0.200 hit=+0.148
-2026-12-17 15:32:03 | D=3 | P=6,5 | conf=0.85 | action=DOUBLE | stand=-0.252 hit=+0.260 double=+0.518
-2026-12-17 15:32:04 | D=3,3 | P=6,5 | conf=1.00 | action=DOUBLE | stand=-0.252 hit=+0.260 double=+0.518
-2026-12-17 15:32:05 | D=3 | P=6,5,Q | conf=1.00 | action=STAND | stand=+0.885 hit=-1.000
-2026-12-17 15:32:06 | D=3,3 | P=6,5,Q | conf=1.00 | action=STAND | stand=+0.885 hit=-1.000
-2026-12-17 15:32:07 | D=3,3,10 | P=6,5,Q | conf=1.00 | action=STAND | stand=+0.885 hit=-1.000
-2026-12-17 15:32:07 | D=3,3,10,9 | P=6,5,Q | conf=1.00 | action=STAND | stand=+0.885 hit=-1.000
-2026-12-17 15:32:10 | D=3,3,10,9 | P=6,5,Q | conf=1.00 | action=STAND | stand=+0.885 hit=-1.000
-2026-12-17 15:48:29 | D=10 | P=6,K | conf=1.00 | action=HIT | stand=-0.576 hit=-0.569 double=-1.139
-2026-12-17 15:50:34 | D=10 | P=6,K | conf=1.00 | action=HIT | stand=-0.576 hit=-0.569 double=-1.139
-2026-12-17 15:50:38 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:50:43 | AUTO | Auto Mise 5% (60) | OK | Mise 60 placée (1x50 + 1x5 + 4x1)
-2026-12-17 15:50:46 | AUTO | Auto Mise 5% (60) | OK | Mise 60 placée (1x50 + 1x10)
-2026-12-17 15:50:49 | AUTO | Auto Mise 5% (60) | OK | Mise 60 placée (1x50 + 1x10)
-2026-12-17 15:54:31 | D=10 | P=6,K | conf=1.00 | action=HIT | stand=-0.576 hit=-0.569 double=-1.139
-2026-12-17 15:54:50 | D=10 | P=6,K | conf=1.00 | action=HIT | stand=-0.576 hit=-0.569 double=-1.139
-2026-12-17 15:55:19 | AUTO | Auto Mise 1% (12) + Distribuer | OK | Mise 12 placée (1x10 + 2x1) → Distribuer cliqué
-2026-12-17 15:55:24 | D=10 | P=6,10 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.569 double=-1.139
-2026-12-17 15:55:24 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:55:29 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:55:34 | D=A | P=4,8 | conf=0.99 | action=HIT | stand=-0.769 hit=-0.519 double=-1.142
-2026-12-17 15:55:35 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 15:55:37 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 15:55:40 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:55:43 | D=A | P=4,8,4 | conf=1.00 | action=HIT | stand=-0.769 hit=-0.642
-2026-12-17 15:55:45 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:55:50 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:55:51 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:55:56 | D=10 | P=Q,J | conf=0.99 | action=STAND | stand=+0.435 hit=-0.855 double=-1.709 split=-0.090
-2026-12-17 15:55:56 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 15:56:01 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:56:03 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:56:06 | D=4 | P=2,Q | conf=1.00 | action=STAND | stand=-0.211 hit=-0.214 double=-0.427
-2026-12-17 15:56:07 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 15:56:12 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:56:14 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:56:17 | D=3 | P=5,7 | conf=1.00 | action=HIT | stand=-0.252 hit=-0.234 double=-0.467
-2026-12-17 15:56:17 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:56:20 | D=3 | P=5,7,A | conf=1.00 | action=STAND | stand=-0.252 hit=-0.291
-2026-12-17 15:56:20 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 15:56:25 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:56:27 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:56:28 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:56:31 | D=4 | P=6,6 | conf=1.00 | action=SPLIT | stand=-0.211 hit=-0.214 double=-0.427 split=-0.050
-2026-12-17 15:56:32 | AUTO | Auto Separer | OK | Bouton 'Separer' cliqué
-2026-12-17 15:56:35 | D=4 | SPLIT | M1=6,4:DOUBLE | M2=6,6:STAND | conf=1.00
-2026-12-17 15:56:37 | D=4 | SPLIT | M1=6,4:DOUBLE | M2=6,6:STAND | conf=1.00
-2026-12-17 15:56:40 | AUTO | Auto Doubler | OK | Bouton 'Doubler' cliqué
-2026-12-17 15:56:43 | D=4 | SPLIT | M1=6,4,J:STAND | M2=6,6:STAND | conf=1.00
-2026-12-17 15:56:43 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 15:56:47 | AUTO | Auto Mise 1% (12) + Distribuer | ERR | Bouton Effacer indisponible
-2026-12-17 15:56:50 | AUTO | Auto Mise 1% (13) + Distribuer | OK | Mise 13 placée (1x10 + 3x1) → Distribuer cliqué
-2026-12-17 15:56:56 | D=6 | P=10,7 | conf=0.99 | action=STAND | stand=+0.012 hit=-0.509 double=-1.018
-2026-12-17 15:58:49 | D=6 | P=10,7 | conf=0.99 | action=STAND | stand=+0.012 hit=-0.509 double=-1.018
-2026-12-17 15:58:49 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 15:58:52 | AUTO | Auto Mise 1% (12) + Distribuer | ERR | Bouton Effacer indisponible
-2026-12-17 15:58:54 | AUTO | Auto Mise 1% (12) + Distribuer | OK | Mise 12 placée (1x10 + 2x1) → Distribuer cliqué
-2026-12-17 15:58:56 | AUTO | Auto Mise 1% (12) + Distribuer | ERR | Bouton Effacer indisponible
-2026-12-17 15:59:00 | D=J | P=A,4 | conf=0.99 | action=HIT | stand=-0.576 hit=-0.225 double=-0.616
-2026-12-17 15:59:00 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:59:03 | D=J | P=A,4,K | conf=0.99 | action=HIT | stand=-0.576 hit=-0.536
-2026-12-17 15:59:03 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:59:06 | D=J | P=A,4,K,4 | conf=0.99 | action=STAND | stand=-0.019 hit=-0.744
-2026-12-17 15:59:06 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 15:59:11 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:59:16 | D=9 | P=8,5 | conf=1.00 | action=HIT | stand=-0.543 hit=-0.387 double=-0.808
-2026-12-17 15:59:16 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:59:19 | D=9 | P=8,5,A | conf=1.00 | action=HIT | stand=-0.543 hit=-0.431
-2026-12-17 15:59:19 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:59:23 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:59:28 | D=3 | P=5,2 | conf=1.00 | action=HIT | stand=-0.252 hit=-0.077 double=-0.360
-2026-12-17 15:59:29 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:59:31 | D=3 | P=5,2,5 | conf=1.00 | action=HIT | stand=-0.252 hit=-0.234
-2026-12-17 15:59:32 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:59:36 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:59:37 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:59:43 | D=Q | P=5,J | conf=0.85 | action=HIT | stand=-0.576 hit=-0.536 double=-1.073
-2026-12-17 15:59:43 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:59:47 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 15:59:51 | D=A | P=7,4 | conf=0.99 | action=HIT | stand=-0.769 hit=-0.103 double=-0.351
-2026-12-17 15:59:53 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 15:59:54 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 15:59:57 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 15:59:59 | D=A | P=7,4,A | conf=1.00 | action=HIT | stand=-0.769 hit=-0.519
-2026-12-17 15:59:59 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:00:02 | D=A | P=7,4,A,2 | conf=1.00 | action=HIT | stand=-0.769 hit=-0.585
-2026-12-17 16:00:02 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:00:07 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:00:08 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:00:11 | D=4 | P=Q,9 | conf=1.00 | action=STAND | stand=+0.423 hit=-0.727 double=-1.454
-2026-12-17 16:00:12 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:00:17 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:00:18 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:00:21 | D=A | P=5,6 | conf=1.00 | action=HIT | stand=-0.769 hit=-0.103 double=-0.351
-2026-12-17 16:00:21 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 16:00:23 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 16:00:25 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:00:28 | D=A | P=5,6,5 | conf=1.00 | action=HIT | stand=-0.769 hit=-0.642
-2026-12-17 16:00:29 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:00:33 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:00:39 | D=2 | P=Q,K | conf=1.00 | action=STAND | stand=+0.640 hit=-0.855 double=-1.710 split=+0.365
-2026-12-17 16:00:39 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:00:43 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:00:48 | D=6 | P=Q,5 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.366 double=-0.732
-2026-12-17 16:00:49 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:00:53 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:00:59 | D=6 | P=5,8 | conf=0.99 | action=STAND | stand=-0.154 hit=-0.236 double=-0.471
-2026-12-17 16:00:59 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:01:03 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:01:08 | D=5 | P=4,J | conf=0.99 | action=STAND | stand=-0.167 hit=-0.321 double=-0.643
-2026-12-17 16:01:08 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:01:13 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:01:18 | D=10 | P=7,9 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.569 double=-1.139
-2026-12-17 16:01:18 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:01:23 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:01:28 | D=8 | P=9,4 | conf=1.00 | action=HIT | stand=-0.511 hit=-0.324 double=-0.691
-2026-12-17 16:01:28 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:01:31 | D=8 | P=9,4,4 | conf=1.00 | action=STAND | stand=-0.382 hit=-0.506
-2026-12-17 16:01:32 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:01:36 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:01:43 | D=Q | P=8,4 | conf=0.86 | action=HIT | stand=-0.576 hit=-0.421 double=-0.878
-2026-12-17 16:01:43 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:01:47 | D=Q | P=8,4,4 | conf=0.86 | action=HIT | stand=-0.576 hit=-0.569
-2026-12-17 16:01:47 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:01:51 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:01:55 | D=5 | P=7,K | conf=0.91 | action=STAND | stand=-0.045 hit=-0.523 double=-1.046
-2026-12-17 16:01:57 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:02:01 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:02:06 | D=9 | P=6,A | conf=0.99 | action=HIT | stand=-0.423 hit=-0.150 double=-0.401
-2026-12-17 16:02:07 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:02:09 | D=9 | P=6,A,A | conf=0.99 | action=HIT | stand=-0.183 hit=-0.101
-2026-12-17 16:02:09 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:02:12 | D=9 | P=6,A,A,9 | conf=0.99 | action=STAND | stand=-0.423 hit=-0.554
-2026-12-17 16:02:12 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:02:17 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:02:19 | AUTO | Auto Distribuer (mise=12) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:02:23 | D=A | P=2,J | conf=0.99 | action=HIT | stand=-0.769 hit=-0.519 double=-1.142
-2026-12-17 16:02:23 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 16:02:24 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 16:02:26 | AUTO | Auto Mise 1% (11) + Distribuer | ERR | Bouton Effacer indisponible
-2026-12-17 16:02:28 | AUTO | Auto Mise 1% (11) + Distribuer | OK | Mise 11 placée (1x10 + 1x1) → Distribuer cliqué
-2026-12-17 16:02:33 | D=4 | P=10,4 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.335 double=-0.670
-2026-12-17 16:02:33 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:02:38 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:02:40 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:02:43 | D=8 | P=9,10 | conf=1.00 | action=STAND | stand=+0.594 hit=-0.714 double=-1.427
-2026-12-17 16:02:44 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:02:49 | AUTO | Auto Mise 1% (12) + Distribuer | OK | Mise 12 placée (1x1) → Distribuer cliqué
-2026-12-17 16:02:53 | D=4 | P=K,5 | conf=1.00 | action=STAND | stand=-0.211 hit=-0.396 double=-0.791
-2026-12-17 16:02:55 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:02:58 | AUTO | Auto Mise 1% (11) + Distribuer | ERR | Bouton Effacer indisponible
-2026-12-17 16:03:00 | AUTO | Auto Mise 1% (11) + Distribuer | OK | Mise 11 placée (1x10 + 1x1) → Distribuer cliqué
-2026-12-17 16:03:06 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
 2026-12-17 16:03:11 | D=3 | P=4,9 | conf=1.00 | action=STAND | stand=-0.252 hit=-0.291 double=-0.582
 2026-12-17 16:03:11 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
 2026-12-17 16:03:15 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
@@ -498,3 +300,201 @@
 2026-12-17 16:57:09 | PK_AUTO | Auto RAISE FORT | OK | Préréglage 'Pot' → Bouton 'Miser' cliqué
 2026-12-17 16:57:14 | P=K♦,5♣ | B=K♥,2♠,Q♠,6♥,7♦ | opp=1 | pot=480 | call=check | p_stack=795 | opp_stacks=225 | spr=0.5 | conf=0.99 | action=RAISE FORT | wr=85.9% | eff=85.9%
 2026-12-17 16:57:15 | P=K♦,5♣ | B=K♥,2♠,Q♠,6♥,7♦ | opp=1 | pot=705 | call=check | p_stack=1500 | opp_stacks=- | spr=2.1 | conf=0.99 | action=RAISE FORT | wr=85.9% | eff=85.9%
+2026-12-17 17:11:29 | P=3♠,3♣ | B=- | opp=1 | pot=75 | call=25 | p_stack=480 | opp_stacks=455,45,490,10 | spr=6.4 | conf=1.00 | action=CALL | wr=54.2% | eff=52.1% | agg=0
+2026-12-17 17:11:29 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:11:33 | P=3♠,3♣ | B=10♥,10♠,2♠ | opp=1 | pot=100 | call=check | p_stack=455 | opp_stacks=455,490 | spr=4.5 | conf=1.00 | action=CHECK | wr=61.9% | eff=61.9% | agg=0
+2026-12-17 17:11:33 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:11:36 | P=3♠,3♣ | B=10♥,10♠,2♠ | opp=1 | pot=100 | call=check | p_stack=455 | opp_stacks=455,490 | spr=4.5 | conf=1.00 | action=CHECK | wr=61.9% | eff=61.9% | agg=0
+2026-12-17 17:11:38 | P=3♠,3♣ | B=10♥,10♠,2♠ | opp=1 | pot=150 | call=50 | p_stack=455 | opp_stacks=455,490 | spr=3.0 | conf=1.00 | action=CALL | wr=61.9% | eff=47.4% | agg=0
+2026-12-17 17:11:38 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:11:42 | P=3♠,3♣ | B=10♥,10♠,2♠,9♥ | opp=1 | pot=200 | call=check | p_stack=405 | opp_stacks=405,490 | spr=2.0 | conf=0.99 | action=CHECK | wr=56.6% | eff=38.9% | agg=1
+2026-12-17 17:11:42 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:11:46 | P=3♠,3♣ | B=10♥,10♠,2♠,9♥ | opp=1 | pot=200 | call=check | p_stack=405 | opp_stacks=405,490 | spr=2.0 | conf=0.99 | action=CHECK | wr=56.6% | eff=38.9% | agg=1
+2026-12-17 17:11:47 | P=3♠,3♣ | B=10♥,10♠,2♠,9♥ | opp=1 | pot=275 | call=75 | p_stack=405 | opp_stacks=405,490 | spr=1.5 | conf=0.99 | action=FOLD | wr=56.6% | eff=15.9% | agg=1
+2026-12-17 17:11:47 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:11:54 | P=K♦,3♦ | B=- | opp=2 | pot=30 | call=check | p_stack=395 | opp_stacks=585,20,490 | spr=13.2 | conf=1.00 | action=CHECK | wr=36.2% | eff=36.2% | agg=0
+2026-12-17 17:11:56 | P=K♦,3♦ | B=- | opp=2 | pot=75 | call=35 | p_stack=395 | opp_stacks=585,20,490 | spr=5.3 | conf=1.00 | action=FOLD | wr=36.2% | eff=31.0% | agg=0
+2026-12-17 17:11:56 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:12:05 | P=9♠,K♥ | B=- | opp=2 | pot=30 | call=20 | p_stack=395 | opp_stacks=585,520 | spr=13.2 | conf=0.99 | action=FOLD | wr=37.6% | eff=34.6% | agg=0
+2026-12-17 17:12:05 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:12:40 | P=4♣,A♦ | B=- | opp=2 | pot=30 | call=check | p_stack=375 | opp_stacks=820,275,10 | spr=12.5 | conf=1.00 | action=CHECK | wr=36.0% | eff=36.0% | agg=0
+2026-12-17 17:12:42 | P=4♣,A♦ | B=- | opp=2 | pot=75 | call=check | p_stack=375 | opp_stacks=820,275,10 | spr=5.0 | conf=1.00 | action=CHECK | wr=36.0% | eff=36.0% | agg=0
+2026-12-17 17:12:45 | P=4♣,A♦ | B=- | opp=2 | pot=75 | call=25 | p_stack=375 | opp_stacks=820,275,10 | spr=5.0 | conf=1.00 | action=CALL | wr=36.0% | eff=31.9% | agg=0
+2026-12-17 17:12:45 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:12:48 | P=4♣,A♦ | B=7♣,7♠,9♦ | opp=1 | pot=100 | call=check | p_stack=350 | opp_stacks=775,275 | spr=3.5 | conf=1.00 | action=CHECK | wr=51.5% | eff=51.5% | agg=0
+2026-12-17 17:12:49 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:12:52 | P=4♣,A♦ | B=7♣,7♠,9♦ | opp=1 | pot=100 | call=check | p_stack=350 | opp_stacks=775,275 | spr=3.5 | conf=1.00 | action=CHECK | wr=51.5% | eff=51.5% | agg=0
+2026-12-17 17:12:54 | P=4♣,A♦ | B=7♣,7♠,9♦ | opp=1 | pot=150 | call=50 | p_stack=350 | opp_stacks=775,275 | spr=2.3 | conf=1.00 | action=FOLD | wr=51.5% | eff=20.6% | agg=0
+2026-12-17 17:12:54 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:13:02 | P=2♥,10♣ | B=- | opp=2 | pot=30 | call=check | p_stack=340 | opp_stacks=855,20,275 | spr=11.3 | conf=1.00 | action=CHECK | wr=24.1% | eff=24.1% | agg=0
+2026-12-17 17:13:03 | P=2♥,10♣ | B=- | opp=2 | pot=30 | call=10 | p_stack=340 | opp_stacks=855,20,275 | spr=11.3 | conf=1.00 | action=FOLD | wr=24.1% | eff=22.0% | agg=0
+2026-12-17 17:13:03 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:13:11 | P=2♠,K♥ | B=- | opp=2 | pot=45 | call=30 | p_stack=340 | opp_stacks=870,15,245,30 | spr=7.6 | conf=0.99 | action=FOLD | wr=30.9% | eff=28.4% | agg=0
+2026-12-17 17:13:12 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:13:21 | P=6♦,2♥ | B=- | opp=2 | pot=45 | call=check | p_stack=310 | opp_stacks=870,275,15 | spr=6.9 | conf=1.00 | action=CHECK | wr=20.9% | eff=20.9% | agg=0
+2026-12-17 17:13:22 | P=6♦,2♥ | B=- | opp=1 | pot=45 | call=check | p_stack=310 | opp_stacks=870,275,15 | spr=6.9 | conf=1.00 | action=CHECK | wr=33.8% | eff=33.8% | agg=0
+2026-12-17 17:13:24 | P=6♦,2♥ | B=- | opp=1 | pot=45 | call=check | p_stack=355 | opp_stacks=870,275,15 | spr=7.9 | conf=1.00 | action=CHECK | wr=33.8% | eff=33.8% | agg=0
+2026-12-17 17:13:30 | P=6♦,2♥ | B=- | opp=1 | pot=45 | call=check | p_stack=340 | opp_stacks=840,30,275 | spr=7.6 | conf=1.00 | action=CHECK | wr=33.8% | eff=33.8% | agg=0
+2026-12-17 17:13:31 | P=6♦,2♥ | B=- | opp=1 | pot=45 | call=15 | p_stack=340 | opp_stacks=840,30,275 | spr=7.6 | conf=1.00 | action=CALL | wr=33.8% | eff=31.5% | agg=0
+2026-12-17 17:13:31 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:13:35 | P=K♦,10♥ | B=- | opp=1 | pot=60 | call=check | p_stack=325 | opp_stacks=840,30,275 | spr=5.4 | conf=1.00 | action=CHECK | wr=59.0% | eff=59.0% | agg=0
+2026-12-17 17:13:36 | P=K♦,10♥ | B=- | opp=1 | pot=900 | call=325 | p_stack=325 | opp_stacks=840,30,275 | spr=0.8 | conf=1.00 | action=FOLD | wr=59.0% | eff=30.5% | agg=0
+2026-12-17 17:13:36 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:13:43 | P=9♦,2♠ | B=- | opp=1 | pot=45 | call=30 | p_stack=325 | opp_stacks=885,15,245,30 | spr=7.2 | conf=1.00 | action=FOLD | wr=39.9% | eff=34.5% | agg=0
+2026-12-17 17:13:43 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:13:45 | P=9♦,2♠ | B=- | opp=1 | pot=45 | call=30 | p_stack=325 | opp_stacks=- | spr=7.2 | conf=1.00 | action=FOLD | wr=39.9% | eff=34.5% | agg=0
+2026-12-17 17:13:45 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:14:11 | P=7♦,5♣ | B=- | opp=1 | pot=45 | call=check | p_stack=295 | opp_stacks=1040,120,15 | spr=6.6 | conf=1.00 | action=CHECK | wr=39.6% | eff=39.6% | agg=0
+2026-12-17 17:14:13 | P=7♦,5♣ | B=- | opp=2 | pot=1085 | call=check | p_stack=295 | opp_stacks=1040,120,15 | spr=0.3 | conf=1.00 | action=CHECK | wr=25.3% | eff=25.3% | agg=0
+2026-12-17 17:14:19 | P=7♦,5♣ | B=- | opp=2 | pot=1085 | call=295 | p_stack=295 | opp_stacks=1040,120,15 | spr=0.3 | conf=1.00 | action=FOLD | wr=25.3% | eff=23.4% | agg=0
+2026-12-17 17:14:19 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:14:26 | P=A♣,7♦ | B=- | opp=2 | pot=75 | call=check | p_stack=270 | opp_stacks=1035,50,120 | spr=3.6 | conf=1.00 | action=CHECK | wr=39.4% | eff=39.4% | agg=0
+2026-12-17 17:14:28 | P=A♣,7♦ | B=- | opp=2 | pot=195 | call=95 | p_stack=270 | opp_stacks=1035,50,120 | spr=1.4 | conf=1.00 | action=FOLD | wr=39.4% | eff=27.2% | agg=0
+2026-12-17 17:14:28 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:14:42 | P=J♠,Q♣ | B=- | opp=1 | pot=75 | call=50 | p_stack=270 | opp_stacks=1010,25,145,50 | spr=3.6 | conf=0.99 | action=CALL | wr=58.9% | eff=53.5% | agg=0
+2026-12-17 17:14:42 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:14:45 | P=J♠,Q♣ | B=- | opp=2 | pot=125 | call=check | p_stack=220 | opp_stacks=1010,25,145,50 | spr=1.8 | conf=0.99 | action=CHECK | wr=41.3% | eff=41.3% | agg=0
+2026-12-17 17:14:49 | P=J♠,Q♣ | B=6♦,9♠,10♦ | opp=1 | pot=125 | call=check | p_stack=220 | opp_stacks=1010,145 | spr=1.8 | conf=0.99 | action=CHECK | wr=57.9% | eff=57.9% | agg=0
+2026-12-17 17:14:49 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:14:53 | P=J♠,Q♣ | B=6♦,9♠,10♦,9♦ | opp=1 | pot=125 | call=check | p_stack=220 | opp_stacks=1010,145 | spr=1.8 | conf=0.96 | action=CHECK | wr=41.2% | eff=41.2% | agg=0
+2026-12-17 17:14:54 | P=J♠,Q♣ | B=6♦,9♠,10♦,9♦ | opp=1 | pot=125 | call=check | p_stack=220 | opp_stacks=1010,145 | spr=1.8 | conf=0.96 | action=CHECK | wr=41.2% | eff=41.2% | agg=0
+2026-12-17 17:14:55 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:14:58 | P=J♠,Q♣ | B=6♦,9♠,10♦,9♦,3♥ | opp=1 | pot=125 | call=check | p_stack=220 | opp_stacks=1010,145 | spr=1.8 | conf=0.97 | action=CHECK | wr=24.9% | eff=24.9% | agg=0
+2026-12-17 17:15:00 | P=J♠,Q♣ | B=6♦,9♠,10♦,9♦,3♥ | opp=1 | pot=125 | call=check | p_stack=220 | opp_stacks=1010,145 | spr=1.8 | conf=0.97 | action=CHECK | wr=24.9% | eff=24.9% | agg=0
+2026-12-17 17:15:00 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:15:04 | P=J♦,Q♦ | B=9♠,10♦,9♦ | opp=1 | pot=125 | call=check | p_stack=345 | opp_stacks=1010,145 | spr=2.8 | conf=1.00 | action=RAISE | wr=72.7% | eff=72.7% | agg=0
+2026-12-17 17:15:08 | P=4♥,A♥ | B=- | opp=1 | pot=75 | call=check | p_stack=295 | opp_stacks=1010,120,25 | spr=3.9 | conf=1.00 | action=RAISE | wr=60.6% | eff=60.6% | agg=0
+2026-12-17 17:15:12 | P=4♥,A♥ | B=- | opp=1 | pot=100 | call=check | p_stack=295 | opp_stacks=1010,120,25 | spr=3.0 | conf=1.00 | action=RAISE | wr=60.6% | eff=60.6% | agg=0
+2026-12-17 17:15:12 | PK_AUTO | Auto RAISE | OK | Préréglage '1/2 Pot' → Bouton 'Relancer a' cliqué
+2026-12-17 17:15:16 | P=4♥,A♥ | B=- | opp=1 | pot=150 | call=check | p_stack=245 | opp_stacks=1010,95,50 | spr=1.6 | conf=1.00 | action=RAISE | wr=60.6% | eff=60.6% | agg=0
+2026-12-17 17:15:17 | P=4♥,A♥ | B=- | opp=1 | pot=150 | call=check | p_stack=395 | opp_stacks=1010,95,50 | spr=2.6 | conf=1.00 | action=RAISE | wr=60.6% | eff=60.6% | agg=0
+2026-12-17 17:15:22 | P=4♣,Q♥ | B=- | opp=1 | pot=75 | call=check | p_stack=370 | opp_stacks=1010,95,50 | spr=4.9 | conf=1.00 | action=CHECK | wr=48.4% | eff=48.4% | agg=0
+2026-12-17 17:15:24 | P=4♣,Q♥ | B=- | opp=2 | pot=75 | call=check | p_stack=370 | opp_stacks=1010,95,50 | spr=4.9 | conf=1.00 | action=CHECK | wr=29.7% | eff=29.7% | agg=0
+2026-12-17 17:15:26 | P=4♣,Q♥ | B=- | opp=2 | pot=75 | call=25 | p_stack=370 | opp_stacks=960,50,95 | spr=4.9 | conf=1.00 | action=FOLD | wr=29.7% | eff=25.6% | agg=0
+2026-12-17 17:15:26 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:15:32 | P=4♥,K♠ | B=- | opp=2 | pot=75 | call=50 | p_stack=370 | opp_stacks=1035,95 | spr=4.9 | conf=1.00 | action=FOLD | wr=34.2% | eff=30.1% | agg=0
+2026-12-17 17:15:33 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:15:42 | P=3♥,Q♦ | B=- | opp=2 | pot=120 | call=check | p_stack=290 | opp_stacks=1010,80,40 | spr=2.4 | conf=1.00 | action=CHECK | wr=29.6% | eff=29.6% | agg=0
+2026-12-17 17:15:44 | P=3♥,Q♦ | B=- | opp=1 | pot=120 | call=check | p_stack=290 | opp_stacks=1010,80,40 | spr=2.4 | conf=1.00 | action=CHECK | wr=49.9% | eff=49.9% | agg=0
+2026-12-17 17:15:46 | P=3♥,Q♦ | B=- | opp=1 | pot=160 | call=check | p_stack=290 | opp_stacks=1010,80,40 | spr=1.8 | conf=1.00 | action=CHECK | wr=49.9% | eff=49.9% | agg=0
+2026-12-17 17:15:47 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:15:50 | P=3♥,Q♦ | B=A♣,8♣,4♥ | opp=1 | pot=160 | call=check | p_stack=290 | opp_stacks=1010,40 | spr=1.8 | conf=1.00 | action=CHECK | wr=37.3% | eff=37.3% | agg=0
+2026-12-17 17:15:52 | P=3♥,Q♦ | B=A♣,8♣,4♥ | opp=1 | pot=160 | call=check | p_stack=290 | opp_stacks=1010,40 | spr=1.8 | conf=1.00 | action=CHECK | wr=37.3% | eff=37.3% | agg=0
+2026-12-17 17:15:52 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:15:56 | P=3♥,Q♦ | B=A♣,8♣,4♥,K♥ | opp=1 | pot=160 | call=check | p_stack=290 | opp_stacks=1010,40 | spr=1.8 | conf=1.00 | action=CHECK | wr=39.7% | eff=39.7% | agg=0
+2026-12-17 17:15:57 | P=3♥,Q♦ | B=A♣,8♣,4♥,K♥ | opp=1 | pot=200 | call=40 | p_stack=290 | opp_stacks=1010,40 | spr=1.4 | conf=1.00 | action=FOLD | wr=39.7% | eff=18.4% | agg=0
+2026-12-17 17:15:57 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:16:06 | P=4♦,2♥ | B=- | opp=1 | pot=120 | call=check | p_stack=250 | opp_stacks=930,80,200 | spr=2.1 | conf=1.00 | action=CHECK | wr=34.0% | eff=34.0% | agg=0
+2026-12-17 17:16:07 | P=4♦,2♥ | B=- | opp=1 | pot=120 | call=40 | p_stack=250 | opp_stacks=930,80,200 | spr=2.1 | conf=1.00 | action=CALL | wr=34.0% | eff=32.8% | agg=0
+2026-12-17 17:16:07 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:16:11 | P=4♦,2♥ | B=- | opp=1 | pot=160 | call=check | p_stack=210 | opp_stacks=930,80,200 | spr=1.3 | conf=1.00 | action=CHECK | wr=34.0% | eff=31.1% | agg=1
+2026-12-17 17:16:13 | P=4♦,2♥ | B=A♦,J♥,9♥ | opp=1 | pot=160 | call=check | p_stack=210 | opp_stacks=930,200 | spr=1.3 | conf=0.99 | action=CHECK | wr=18.6% | eff=7.8% | agg=1
+2026-12-17 17:16:14 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:16:17 | P=4♦,2♥ | B=A♦,J♥,9♥ | opp=1 | pot=160 | call=check | p_stack=210 | opp_stacks=930,200 | spr=1.3 | conf=0.99 | action=CHECK | wr=18.6% | eff=7.8% | agg=1
+2026-12-17 17:16:19 | P=4♦,2♥ | B=A♦,J♥,9♥ | opp=1 | pot=260 | call=100 | p_stack=210 | opp_stacks=930,200 | spr=0.8 | conf=0.99 | action=FOLD | wr=18.6% | eff=7.2% | agg=1
+2026-12-17 17:16:19 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:16:27 | P=J♦,J♠ | B=- | opp=1 | pot=120 | call=80 | p_stack=210 | opp_stacks=1050,40,120,80 | spr=1.8 | conf=0.98 | action=RAISE | wr=78.8% | eff=67.8% | agg=0
+2026-12-17 17:16:28 | PK_AUTO | Auto RAISE | OK | Préréglage '1/2 Pot' → Bouton 'Relancer a' cliqué
+2026-12-17 17:16:31 | P=J♦,J♠ | B=- | opp=2 | pot=300 | call=check | p_stack=30 | opp_stacks=1050,40,120,80 | spr=0.1 | conf=0.98 | action=RAISE FORT | wr=62.4% | eff=62.4% | agg=0
+2026-12-17 17:16:35 | P=J♦,J♠ | B=- | opp=1 | pot=300 | call=check | p_stack=30 | opp_stacks=1050,40,120,80 | spr=0.1 | conf=0.98 | action=RAISE FORT | wr=78.8% | eff=78.8% | agg=0
+2026-12-17 17:16:39 | P=J♦,J♠ | B=- | opp=1 | pot=300 | call=check | p_stack=330 | opp_stacks=1050,120 | spr=1.1 | conf=0.98 | action=RAISE FORT | wr=78.8% | eff=78.8% | agg=0
+2026-12-17 17:16:44 | P=5♠,10♥ | B=- | opp=2 | pot=120 | call=check | p_stack=250 | opp_stacks=1050,80,40 | spr=2.1 | conf=1.00 | action=CHECK | wr=26.2% | eff=26.2% | agg=0
+2026-12-17 17:16:46 | P=5♠,10♥ | B=- | opp=1 | pot=120 | call=check | p_stack=250 | opp_stacks=1050,80,40 | spr=2.1 | conf=1.00 | action=CHECK | wr=44.6% | eff=44.6% | agg=0
+2026-12-17 17:16:47 | P=5♠,10♥ | B=- | opp=1 | pot=160 | call=check | p_stack=250 | opp_stacks=1050,80,40 | spr=1.6 | conf=1.00 | action=CHECK | wr=44.6% | eff=44.6% | agg=0
+2026-12-17 17:16:47 | PK_AUTO | Auto CHECK | ERR | Bouton 'Parole' désactivé
+2026-12-17 17:16:49 | P=5♠,10♥ | B=- | opp=1 | pot=160 | call=check | p_stack=250 | opp_stacks=1050,40,80 | spr=1.6 | conf=1.00 | action=CHECK | wr=44.6% | eff=44.6% | agg=0
+2026-12-17 17:16:50 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:16:53 | P=5♠,10♥ | B=9♣,4♣,5♣ | opp=1 | pot=160 | call=check | p_stack=250 | opp_stacks=1050,40 | spr=1.6 | conf=1.00 | action=CHECK | wr=53.0% | eff=53.0% | agg=0
+2026-12-17 17:16:55 | P=5♠,10♥ | B=9♣,4♣,5♣ | opp=1 | pot=160 | call=check | p_stack=250 | opp_stacks=1050,40 | spr=1.6 | conf=1.00 | action=CHECK | wr=53.0% | eff=53.0% | agg=0
+2026-12-17 17:16:55 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:16:59 | P=5♠,10♥ | B=9♣,4♣,5♣,A♦ | opp=1 | pot=160 | call=check | p_stack=250 | opp_stacks=1050,40 | spr=1.6 | conf=1.00 | action=CHECK | wr=51.7% | eff=51.7% | agg=0
+2026-12-17 17:17:00 | P=5♠,10♥ | B=9♣,4♣,5♣,A♦ | opp=1 | pot=160 | call=check | p_stack=250 | opp_stacks=1050,40 | spr=1.6 | conf=1.00 | action=CHECK | wr=51.7% | eff=51.7% | agg=0
+2026-12-17 17:17:01 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:17:05 | P=5♠,10♥ | B=9♣,4♣,5♣,A♦,7♥ | opp=1 | pot=160 | call=check | p_stack=250 | opp_stacks=1050,40 | spr=1.6 | conf=1.00 | action=CHECK | wr=48.7% | eff=48.7% | agg=0
+2026-12-17 17:17:06 | P=5♠,10♥ | B=9♣,4♣,5♣,A♦,7♥ | opp=1 | pot=160 | call=check | p_stack=250 | opp_stacks=1050,40 | spr=1.6 | conf=1.00 | action=CHECK | wr=48.7% | eff=48.7% | agg=0
+2026-12-17 17:17:06 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:17:10 | P=5♦,10♥ | B=9♣,5♣,A♦ | opp=1 | pot=160 | call=check | p_stack=410 | opp_stacks=1050,40 | spr=2.6 | conf=1.00 | action=CHECK | wr=57.0% | eff=57.0% | agg=0
+2026-12-17 17:17:15 | P=9♦,7♥ | B=- | opp=2 | pot=120 | call=check | p_stack=370 | opp_stacks=970,80,40 | spr=3.1 | conf=0.99 | action=CHECK | wr=31.5% | eff=31.5% | agg=0
+2026-12-17 17:17:17 | P=9♦,7♥ | B=- | opp=2 | pot=160 | call=40 | p_stack=370 | opp_stacks=970,80,40 | spr=2.3 | conf=0.99 | action=CALL | wr=31.5% | eff=28.6% | agg=0
+2026-12-17 17:17:17 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:17:20 | P=9♦,7♥ | B=- | opp=2 | pot=200 | call=check | p_stack=330 | opp_stacks=970,80,40 | spr=1.6 | conf=0.99 | action=CHECK | wr=31.5% | eff=31.5% | agg=0
+2026-12-17 17:17:23 | P=9♦,7♥ | B=2♦,6♥,10♣ | opp=2 | pot=200 | call=check | p_stack=330 | opp_stacks=970 | spr=1.6 | conf=1.00 | action=CHECK | wr=28.7% | eff=28.7% | agg=0
+2026-12-17 17:17:24 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:17:27 | P=9♦,7♥ | B=2♦,6♥,10♣ | opp=2 | pot=200 | call=check | p_stack=330 | opp_stacks=970 | spr=1.6 | conf=1.00 | action=CHECK | wr=28.7% | eff=28.7% | agg=0
+2026-12-17 17:17:29 | P=9♦,7♥ | B=2♦,6♥,10♣,8♣ | opp=2 | pot=200 | call=check | p_stack=330 | opp_stacks=970 | spr=1.6 | conf=1.00 | action=RAISE FORT | wr=93.2% | eff=93.2% | agg=0
+2026-12-17 17:17:30 | PK_AUTO | Auto RAISE FORT | OK | Préréglage 'Pot' → Bouton 'Miser' cliqué
+2026-12-17 17:17:33 | P=9♦,7♥ | B=2♦,6♥,10♣,8♣ | opp=2 | pot=400 | call=check | p_stack=130 | opp_stacks=970 | spr=0.3 | conf=1.00 | action=RAISE FORT | wr=93.2% | eff=93.2% | agg=0
+2026-12-17 17:17:35 | P=9♦,7♥ | B=2♦,6♥,10♣,8♣,6♣ | opp=2 | pot=600 | call=check | p_stack=130 | opp_stacks=970 | spr=0.2 | conf=0.99 | action=RAISE FORT | wr=86.6% | eff=86.6% | agg=0
+2026-12-17 17:17:36 | PK_AUTO | Auto RAISE FORT | OK | Préréglage 'Min' → Bouton 'Miser' cliqué
+2026-12-17 17:17:40 | P=9♦,7♥ | B=2♦,6♥,10♣,8♣,6♣ | opp=2 | pot=680 | call=check | p_stack=50 | opp_stacks=770 | spr=0.1 | conf=0.99 | action=RAISE FORT | wr=86.6% | eff=86.6% | agg=0
+2026-12-17 17:17:46 | P=3♣,9♦ | B=- | opp=1 | pot=180 | call=60 | p_stack=750 | opp_stacks=570,120 | spr=3.2 | conf=1.00 | action=CALL | wr=39.3% | eff=34.2% | agg=0
+2026-12-17 17:17:46 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:17:50 | P=3♣,9♦ | B=- | opp=1 | pot=240 | call=check | p_stack=690 | opp_stacks=570,120 | spr=2.4 | conf=1.00 | action=CHECK | wr=39.3% | eff=39.3% | agg=0
+2026-12-17 17:17:52 | P=3♣,9♦ | B=10♠,8♠,K♥ | opp=1 | pot=240 | call=check | p_stack=690 | opp_stacks=570 | spr=2.4 | conf=1.00 | action=CHECK | wr=26.3% | eff=26.3% | agg=0
+2026-12-17 17:17:54 | P=3♣,9♦ | B=10♠,8♠,K♥ | opp=1 | pot=240 | call=check | p_stack=690 | opp_stacks=570 | spr=2.4 | conf=1.00 | action=CHECK | wr=26.3% | eff=26.3% | agg=0
+2026-12-17 17:17:54 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:17:57 | P=3♣,9♦ | B=10♠,8♠,K♥,7♣ | opp=1 | pot=240 | call=check | p_stack=690 | opp_stacks=570 | spr=2.4 | conf=1.00 | action=CHECK | wr=30.9% | eff=30.9% | agg=0
+2026-12-17 17:17:59 | P=3♣,9♦ | B=10♠,8♠,K♥,7♣ | opp=1 | pot=240 | call=check | p_stack=690 | opp_stacks=570 | spr=2.4 | conf=1.00 | action=CHECK | wr=30.9% | eff=30.9% | agg=0
+2026-12-17 17:17:59 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:18:02 | P=3♣,9♦ | B=10♠,8♠,K♥,7♣,8♣ | opp=1 | pot=240 | call=check | p_stack=690 | opp_stacks=570 | spr=2.4 | conf=1.00 | action=CHECK | wr=15.7% | eff=15.7% | agg=0
+2026-12-17 17:18:04 | P=3♣,9♦ | B=10♠,8♠,K♥,7♣,8♣ | opp=1 | pot=240 | call=check | p_stack=690 | opp_stacks=570 | spr=2.4 | conf=1.00 | action=CHECK | wr=15.7% | eff=15.7% | agg=0
+2026-12-17 17:18:04 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:18:13 | P=8♣,9♠ | B=- | opp=1 | pot=240 | call=check | p_stack=570 | opp_stacks=690,120 | spr=2.4 | conf=1.00 | action=CHECK | wr=47.9% | eff=47.9% | agg=0
+2026-12-17 17:18:14 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:18:17 | P=8♣,9♠ | B=K♦,A♣,7♥ | opp=1 | pot=240 | call=check | p_stack=570 | opp_stacks=690 | spr=2.4 | conf=1.00 | action=CHECK | wr=33.6% | eff=33.6% | agg=0
+2026-12-17 17:18:17 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:18:21 | P=8♣,9♠ | B=K♦,A♣,7♥ | opp=1 | pot=240 | call=check | p_stack=570 | opp_stacks=690 | spr=2.4 | conf=1.00 | action=CHECK | wr=33.6% | eff=33.6% | agg=0
+2026-12-17 17:18:27 | P=8♣,9♠ | B=K♦,A♣,7♥ | opp=1 | pot=240 | call=check | p_stack=570 | opp_stacks=690 | spr=2.4 | conf=1.00 | action=CHECK | wr=33.6% | eff=33.6% | agg=0
+2026-12-17 17:18:28 | P=8♣,9♠ | B=K♦,A♣,7♥,A♦ | opp=1 | pot=240 | call=check | p_stack=570 | opp_stacks=690 | spr=2.4 | conf=1.00 | action=CHECK | wr=30.4% | eff=30.4% | agg=0
+2026-12-17 17:18:29 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:18:32 | P=8♣,9♠ | B=K♦,A♣,7♥,A♦ | opp=1 | pot=240 | call=check | p_stack=570 | opp_stacks=690 | spr=2.4 | conf=1.00 | action=CHECK | wr=30.4% | eff=30.4% | agg=0
+2026-12-17 17:18:34 | P=8♣,9♠ | B=K♦,A♣,7♥,A♦,2♠ | opp=1 | pot=240 | call=check | p_stack=570 | opp_stacks=690 | spr=2.4 | conf=1.00 | action=CHECK | wr=20.3% | eff=20.3% | agg=0
+2026-12-17 17:18:34 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:18:37 | P=8♣,9♠ | B=K♦,A♣,7♥,A♦,2♠ | opp=1 | pot=240 | call=check | p_stack=570 | opp_stacks=690 | spr=2.4 | conf=1.00 | action=CHECK | wr=20.3% | eff=20.3% | agg=0
+2026-12-17 17:18:46 | P=5♠,3♣ | B=- | opp=1 | pot=180 | call=60 | p_stack=510 | opp_stacks=810,120 | spr=2.8 | conf=1.00 | action=CALL | wr=36.0% | eff=35.5% | agg=0
+2026-12-17 17:18:46 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:18:49 | P=5♠,3♣ | B=- | opp=1 | pot=240 | call=check | p_stack=450 | opp_stacks=810,120 | spr=1.9 | conf=1.00 | action=CHECK | wr=36.0% | eff=36.0% | agg=0
+2026-12-17 17:18:51 | P=5♠,3♣ | B=- | opp=1 | pot=1050 | call=450 | p_stack=450 | opp_stacks=810,120 | spr=0.7 | conf=1.00 | action=FOLD | wr=36.0% | eff=32.6% | agg=0
+2026-12-17 17:18:51 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:18:59 | P=J♠,10♠ | B=- | opp=1 | pot=180 | call=check | p_stack=330 | opp_stacks=1050 | spr=1.8 | conf=0.99 | action=CHECK | wr=57.8% | eff=57.8% | agg=0
+2026-12-17 17:19:00 | P=J♠,10♠ | B=- | opp=1 | pot=240 | call=check | p_stack=330 | opp_stacks=1050 | spr=1.4 | conf=0.99 | action=CHECK | wr=57.8% | eff=57.8% | agg=0
+2026-12-17 17:19:00 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:19:04 | P=J♠,10♠ | B=Q♠,Q♦,K♣ | opp=1 | pot=240 | call=check | p_stack=330 | opp_stacks=930 | spr=1.4 | conf=0.99 | action=CHECK | wr=64.3% | eff=64.3% | agg=0
+2026-12-17 17:19:04 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:19:08 | P=J♠,10♠ | B=Q♠,Q♦,K♣ | opp=1 | pot=240 | call=check | p_stack=330 | opp_stacks=930 | spr=1.4 | conf=0.99 | action=CHECK | wr=64.3% | eff=64.3% | agg=0
+2026-12-17 17:19:09 | P=J♠,10♠ | B=Q♠,Q♦,K♣ | opp=1 | pot=360 | call=120 | p_stack=330 | opp_stacks=930 | spr=0.9 | conf=0.99 | action=CALL | wr=64.3% | eff=39.2% | agg=0
+2026-12-17 17:19:10 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:19:13 | P=J♠,10♠ | B=Q♠,Q♦,K♣,A♦ | opp=1 | pot=480 | call=check | p_stack=210 | opp_stacks=810 | spr=0.4 | conf=0.99 | action=RAISE FORT | wr=91.9% | eff=87.0% | agg=1
+2026-12-17 17:19:14 | PK_AUTO | Auto RAISE FORT | OK | Préréglage 'Min' → Bouton 'Miser' cliqué
+2026-12-17 17:19:17 | P=J♠,10♠ | B=Q♠,Q♦,K♣,A♦ | opp=1 | pot=600 | call=check | p_stack=90 | opp_stacks=810 | spr=0.1 | conf=0.99 | action=RAISE FORT | wr=91.9% | eff=87.0% | agg=1
+2026-12-17 17:19:19 | P=J♠,10♠ | B=Q♠,Q♦,K♣,A♦,J♣ | opp=1 | pot=720 | call=90 | p_stack=90 | opp_stacks=810 | spr=0.1 | conf=0.99 | action=CALL | wr=91.5% | eff=83.7% | agg=1
+2026-12-17 17:19:19 | PK_AUTO | Auto CALL | OK | Bouton 'Tapis' cliqué
+2026-12-17 17:19:23 | P=J♠,10♠ | B=Q♠,Q♦,K♣,A♦,J♣ | opp=1 | pot=810 | call=check | p_stack=- | opp_stacks=690 | spr=0.8 | conf=0.99 | action=CHECK | wr=91.5% | eff=66.2% | agg=2
+2026-12-17 17:19:24 | P=J♠,10♠ | B=Q♠,Q♦,K♣,A♦,J♣ | opp=1 | pot=900 | call=check | p_stack=900 | opp_stacks=690 | spr=0.8 | conf=0.99 | action=CHECK | wr=91.5% | eff=66.2% | agg=2
+2026-12-17 17:19:27 | P=J♦,10♦ | B=Q♠,K♣,A♦ | opp=1 | pot=900 | call=check | p_stack=900 | opp_stacks=600 | spr=0.7 | conf=0.99 | action=RAISE FORT | wr=94.8% | eff=94.8% | agg=0
+2026-12-17 17:19:32 | P=5♠,9♦ | B=- | opp=1 | pot=180 | call=60 | p_stack=840 | opp_stacks=480,120 | spr=2.7 | conf=1.00 | action=CALL | wr=41.9% | eff=35.1% | agg=0
+2026-12-17 17:19:32 | PK_AUTO | Auto CALL | OK | Bouton 'Suivre' cliqué
+2026-12-17 17:19:36 | P=5♠,9♦ | B=- | opp=1 | pot=240 | call=check | p_stack=780 | opp_stacks=480,1120 | spr=3.2 | conf=1.00 | action=CHECK | wr=41.9% | eff=41.9% | agg=0
+2026-12-17 17:19:38 | P=5♠,9♦ | B=Q♥,9♠,6♥ | opp=1 | pot=240 | call=check | p_stack=780 | opp_stacks=480 | spr=2.0 | conf=0.97 | action=CHECK | wr=66.6% | eff=66.6% | agg=0
+2026-12-17 17:19:40 | P=5♠,9♦ | B=Q♥,9♠,6♥ | opp=1 | pot=240 | call=check | p_stack=780 | opp_stacks=480 | spr=2.0 | conf=0.97 | action=CHECK | wr=66.6% | eff=66.6% | agg=0
+2026-12-17 17:19:40 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:19:44 | P=5♠,9♦ | B=Q♥,9♣,6♥,3♥ | opp=1 | pot=240 | call=check | p_stack=780 | opp_stacks=480 | spr=2.0 | conf=0.97 | action=CHECK | wr=64.2% | eff=64.2% | agg=0
+2026-12-17 17:19:45 | P=5♠,9♦ | B=Q♥,9♣,6♥,3♥ | opp=1 | pot=240 | call=check | p_stack=780 | opp_stacks=480 | spr=2.0 | conf=0.97 | action=CHECK | wr=64.2% | eff=64.2% | agg=0
+2026-12-17 17:19:45 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:19:49 | P=5♠,9♦ | B=Q♥,9♠,6♥,3♥,A♣ | opp=1 | pot=240 | call=check | p_stack=780 | opp_stacks=480 | spr=2.0 | conf=1.00 | action=CHECK | wr=62.0% | eff=62.0% | agg=0
+2026-12-17 17:19:51 | P=5♠,9♦ | B=Q♥,9♠,6♥,3♥,A♣ | opp=1 | pot=240 | call=check | p_stack=780 | opp_stacks=480 | spr=2.0 | conf=1.00 | action=CHECK | wr=62.0% | eff=62.0% | agg=0
+2026-12-17 17:19:51 | PK_AUTO | Auto CHECK | OK | Bouton 'Parole' cliqué
+2026-12-17 17:19:59 | P=7♦,3♣ | B=- | opp=1 | pot=300 | call=check | p_stack=820 | opp_stacks=380,100 | spr=1.3 | conf=1.00 | action=CHECK | wr=36.9% | eff=36.9% | agg=0
+2026-12-17 17:20:02 | P=7♦,3♣ | B=- | opp=1 | pot=300 | call=check | p_stack=1120 | opp_stacks=380,100 | spr=1.3 | conf=1.00 | action=CHECK | wr=36.9% | eff=36.9% | agg=0
+2026-12-17 17:20:06 | P=K♣,K♠ | B=- | opp=1 | pot=300 | call=100 | p_stack=1020 | opp_stacks=380,100 | spr=1.3 | conf=0.99 | action=RAISE FORT | wr=81.4% | eff=80.0% | agg=0
+2026-12-17 17:20:06 | PK_AUTO | Auto RAISE FORT | OK | Préréglage 'Pot' → Bouton 'Relancer a' cliqué
+2026-12-17 17:20:10 | P=K♣,K♠ | B=- | opp=1 | pot=800 | call=check | p_stack=520 | opp_stacks=180,200 | spr=0.2 | conf=0.99 | action=RAISE FORT | wr=81.4% | eff=81.4% | agg=0
+2026-12-17 17:20:12 | P=K♣,K♠ | B=- | opp=1 | pot=800 | call=check | p_stack=1320 | opp_stacks=180,200 | spr=0.2 | conf=0.99 | action=RAISE FORT | wr=81.4% | eff=81.4% | agg=0
+2026-12-17 17:20:16 | P=J♦,7♠ | B=- | opp=1 | pot=300 | call=check | p_stack=1120 | opp_stacks=180,200 | spr=0.7 | conf=0.99 | action=CHECK | wr=50.1% | eff=50.1% | agg=0
+2026-12-17 17:20:19 | P=J♦,7♠ | B=- | opp=1 | pot=300 | call=check | p_stack=1420 | opp_stacks=80,100 | spr=0.3 | conf=0.99 | action=CHECK | wr=50.1% | eff=50.1% | agg=0
+2026-12-17 17:20:25 | P=10♦,5♦ | B=- | opp=1 | pot=180 | call=100 | p_stack=1320 | opp_stacks=80,100 | spr=0.6 | conf=1.00 | action=FOLD | wr=46.9% | eff=34.9% | agg=0
+2026-12-17 17:20:25 | PK_AUTO | Auto FOLD | OK | Bouton 'Se coucher' cliqué
+2026-12-17 17:20:32 | P=K♠,J♣ | B=- | opp=1 | pot=300 | call=check | p_stack=1120 | opp_stacks=180 | spr=0.6 | conf=0.98 | action=CHECK | wr=59.0% | eff=59.0% | agg=0
+2026-12-17 17:20:37 | P=K♠,J♣ | B=Q♥,9♣,K♦ | opp=1 | pot=380 | call=check | p_stack=1120 | opp_stacks=- | spr=3.0 | conf=0.99 | action=RAISE FORT | wr=85.2% | eff=85.2% | agg=0
+2026-12-17 17:20:39 | P=K♠,J♣ | B=Q♥,9♣,K♦,5♥,4♣ | opp=1 | pot=380 | call=check | p_stack=1120 | opp_stacks=- | spr=3.0 | conf=0.95 | action=RAISE FORT | wr=88.1% | eff=88.1% | agg=0
+2026-12-17 17:20:41 | P=K♦,J♦ | B=Q♥,9♣,K♠ | opp=1 | pot=380 | call=check | p_stack=1500 | opp_stacks=- | spr=4.0 | conf=0.99 | action=RAISE FORT | wr=85.2% | eff=85.2% | agg=0
