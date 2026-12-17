@@ -442,6 +442,62 @@ class PokerPopupApp(OverlayApp):
         self._empty_count = 0
         self._last_decision = None
         self._last_acted_key = None
+        self._hand_key = None
+        self._hand_board_len = 0
+        self._board_drop_count = 0
+        self._hand_aggression_streets = set()
+        self._current_street = None
+        self._street_pot_ref = None
+        self._street_pstack_ref = None
+
+    def _compute_max_callable_pot(
+        self,
+        num_opp: int,
+        can_check: bool | None,
+        to_call: int | None,
+        p_stack: int | None,
+    ) -> int | None:
+        if (
+            num_opp == 1
+            and can_check is False
+            and to_call is not None
+            and to_call > 0
+            and p_stack is not None
+            and p_stack > 0
+            and to_call >= p_stack
+            and self._street_pot_ref is not None
+            and self._street_pstack_ref is not None
+        ):
+            my_street_bet = max(0, self._street_pstack_ref - p_stack)
+            return self._street_pot_ref + 2 * my_street_bet + to_call
+        return None
+
+    def _compute_prior_aggression(
+        self,
+        street: int,
+        can_check: bool | None,
+        to_call: int | None,
+    ) -> int:
+        if can_check is False and to_call is not None and to_call > 0:
+            return sum(1 for s in self._hand_aggression_streets if s < street)
+        return sum(1 for s in self._hand_aggression_streets if s <= street)
+
+    @staticmethod
+    def _is_meaningful_preflop_raise(
+        pot: int | None,
+        to_call: int | None,
+        player_stack: int | None,
+    ) -> bool:
+        if to_call is None or to_call <= 0:
+            return False
+        if pot is not None and abs(pot - 1.5 * to_call) <= 1:
+            return False
+        if player_stack is not None and player_stack > 0 and to_call >= 0.15 * player_stack:
+            return True
+        pre_pot = (pot - to_call) if (pot is not None and pot > to_call) else pot
+        if pre_pot is not None and pre_pot > 0 and (to_call / pre_pot) >= 0.65:
+            return True
+        return False
 
     def _set_auto_play(self, enabled: bool, status_msg: str | None = None):
         self._auto_play = bool(enabled)
@@ -619,10 +675,11 @@ class PokerPopupApp(OverlayApp):
             preflop_raised = False
             prev_street_checked = False
             max_callable_pot = None
+        is_my_turn = bool(self._last_ui_res.get('is_my_turn', False)) if self._last_ui_res else False
         state = (
             tuple(p_cards), tuple(b_cards), num_opp, can_check, pot, to_call,
             p_stack, tuple(opp_stacks), prior_aggression, preflop_raised,
-            prev_street_checked, max_callable_pot,
+            prev_street_checked, max_callable_pot, is_my_turn,
         )
         self._pending_state = state
         self._pending_count = 2
@@ -745,9 +802,70 @@ class PokerPopupApp(OverlayApp):
             return
 
         self._empty_count = 0
+        if not player_cards:
+            self._last_decision = None
+
+        # Ignorer les boards partiels (1-2 cartes) pendant l'animation du flop
+        if len(board_cards) in (1, 2):
+            return
+
+        if len(player_cards) >= 2:
+            hand_key = tuple(player_cards[:2])
+            if hand_key != self._hand_key:
+                self._hand_key = hand_key
+                self._hand_board_len = 0
+                self._board_drop_count = 0
+                self._hand_aggression_streets = set()
+                self._current_street = None
+                self._street_pot_ref = None
+                self._street_pstack_ref = None
+
+            if len(board_cards) < self._hand_board_len:
+                self._board_drop_count += 1
+                if self._board_drop_count < 4:
+                    return
+                self._hand_board_len = len(board_cards)
+                self._board_drop_count = 0
+                self._hand_aggression_streets = set()
+                self._current_street = None
+                self._street_pot_ref = None
+                self._street_pstack_ref = None
+            else:
+                self._board_drop_count = 0
+                if len(board_cards) >= 3:
+                    self._hand_board_len = max(self._hand_board_len, len(board_cards))
+
+            street = (
+                0
+                if len(board_cards) < 3
+                else (1 if len(board_cards) == 3 else (2 if len(board_cards) == 4 else 3))
+            )
+            if street != self._current_street:
+                self._current_street = street
+                self._street_pot_ref = pot if (can_check is True and pot is not None) else None
+                self._street_pstack_ref = p_stack if (can_check is True and p_stack is not None) else None
+            elif can_check is True and pot is not None and p_stack is not None:
+                if street == 0 or self._street_pot_ref is None:
+                    self._street_pot_ref = pot
+                    self._street_pstack_ref = p_stack
+
+            if can_check is False and to_call is not None and to_call > 0:
+                if street >= 1 or self._is_meaningful_preflop_raise(pot, to_call, p_stack):
+                    self._hand_aggression_streets.add(street)
+            prior_aggression = self._compute_prior_aggression(street, can_check, to_call)
+            preflop_raised = (0 in self._hand_aggression_streets)
+            prev_street_checked = bool(street >= 2 and (street - 1) not in self._hand_aggression_streets)
+            max_callable_pot = self._compute_max_callable_pot(num_opp, can_check, to_call, p_stack)
+        else:
+            prior_aggression = 0
+            preflop_raised = False
+            prev_street_checked = False
+            max_callable_pot = None
+
         state = (
             tuple(player_cards), tuple(board_cards), num_opp, can_check, pot, to_call,
-            p_stack, tuple(opp_stacks),
+            p_stack, tuple(opp_stacks), prior_aggression, preflop_raised,
+            prev_street_checked, max_callable_pot, is_my_turn,
         )
         if state == self._pending_state:
             self._pending_count += 1
