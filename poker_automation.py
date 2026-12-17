@@ -10,6 +10,7 @@ import time
 
 from blackjack_automation import (
     _native_left_click,
+    humanized_move_and_wait,
     is_corner_failsafe,
     is_escape_pressed,
     point_in_any_rect,
@@ -27,11 +28,21 @@ class PokerAutomator:
         preset_delay_ms: int = 180,
         click_fn=None,
         use_os_failsafe: bool | None = None,
+        pre_click_delay_ms: int | None = None,
+        random_mouse_move: bool | None = None,
+        move_fn=None,
     ):
         self.click_delay_ms = max(20, int(click_delay_ms))
         self.preset_delay_ms = max(20, int(preset_delay_ms))
         self._click_fn = click_fn or _native_left_click
         self._use_os_failsafe = (click_fn is None) if use_os_failsafe is None else bool(use_os_failsafe)
+        if click_fn is None:
+            self.pre_click_delay_ms = 2000 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            self.random_mouse_move = True if random_mouse_move is None else bool(random_mouse_move)
+        else:
+            self.pre_click_delay_ms = 0 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            self.random_mouse_move = (move_fn is not None) if random_mouse_move is None else bool(random_mouse_move)
+        self._move_fn = move_fn
 
     def _check_abort(self, abort_event: threading.Event | None) -> str | None:
         if abort_event is not None and abort_event.is_set():
@@ -76,6 +87,19 @@ class PokerAutomator:
             return False, f"Coordonnées invalides ({ix}, {iy})"
         if point_in_any_rect(ix, iy, excluded_rects):
             return False, f"Clic refusé sur l'overlay ({ix}, {iy})"
+
+        if self.pre_click_delay_ms > 0 or self.random_mouse_move:
+            ok, reason = humanized_move_and_wait(
+                ix,
+                iy,
+                pre_click_delay_ms=self.pre_click_delay_ms,
+                random_mouse_move=self.random_mouse_move,
+                move_fn=self._move_fn,
+                abort_event=abort_event,
+                use_os_failsafe=self._use_os_failsafe,
+            )
+            if not ok:
+                return False, reason
 
         try:
             self._click_fn(ix, iy)

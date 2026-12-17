@@ -9,6 +9,9 @@ scan_interval_ms = 120
 ocr_confidence_threshold = 0.45
 # Seuil minimal de corrélation OpenCV pour valider une enseigne (template matching)
 suit_match_threshold = 0.38
+# Délai d'attente avant chaque clic (ms) et mouvements aléatoires de souris
+pre_click_delay_ms = 2000
+random_mouse_move = true
 
 [capture]
 # Utiliser mss (plus rapide) plutôt que PIL.ImageGrab.grab()
@@ -69,6 +72,14 @@ straight = 4
 three_of_a_kind = 3
 two_pair = 2
 jacks_or_better = 1
+auto_play = false
+click_delay_ms = 130
+card_click_delay_ms = 110
+draw_delay_ms = 220
+action_cooldown_ms = 900
+deal_cooldown_ms = 2000
+draw_cooldown_ms = 2000
+draw_confirm_scans = 2
 
 [colors]
 stand = "#15803d"
@@ -121,3 +132,5 @@ opponent_stacks_color = "#f97316"
 # Spécifications par défaut des zones Draw Poker
 hand_label = "Main (5 cartes)"
 hand_color = "#10b981"
+actions_label = "Bouton & Profit"
+actions_color = "#38bdf8"

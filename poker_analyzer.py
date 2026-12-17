@@ -170,9 +170,13 @@ class PokerPopupApp(OverlayApp):
             suit_match_threshold=suit_thr,
         )
         self.zones = load_zones_from_file(self._zones_file, list(BASE_ZONE_SPECS.keys()))
+        pre_click_ms = int(pk_cfg.get('pre_click_delay_ms', self._config.get('pre_click_delay_ms', 2000)))
+        rand_move = bool(pk_cfg.get('random_mouse_move', self._config.get('random_mouse_move', True)))
         self.automator = PokerAutomator(
             click_delay_ms=self._click_delay_ms,
             preset_delay_ms=self._preset_delay_ms,
+            pre_click_delay_ms=pre_click_ms,
+            random_mouse_move=rand_move,
         )
         self.session_stats = PokerSessionStats()
 

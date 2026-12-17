@@ -442,3 +442,47 @@ def format_hold_summary(hold_item: dict, cards: list[tuple[str, str]]) -> str:
     else:
         label = " ".join(f"#{p}:{_format_card(cards[p - 1])}" for p in keep_pos)
     return f"{label} ({hold_item['ev']:.2f}x)"
+
+
+class DrawPokerSessionStats:
+    """Suivi des statistiques de session Draw Poker (mains jouées, gains, profit)."""
+
+    def __init__(self):
+        self.hands: int = 0
+        self.wins: int = 0
+        self.last_session_profit: int | None = None
+        self.last_gain: int | None = None
+        self.last_hand_desc: str = ""
+
+    def reset(self) -> None:
+        """Réinitialise les compteurs de session."""
+        self.hands = 0
+        self.wins = 0
+        self.last_session_profit = None
+        self.last_gain = None
+        self.last_hand_desc = ""
+
+    def update_money(self, session_profit: int | None, gain: int | None = None) -> None:
+        """Met à jour le profit de session et le gain courant observés à l'écran."""
+        if session_profit is not None:
+            self.last_session_profit = int(session_profit)
+        if gain is not None:
+            self.last_gain = int(gain)
+
+    def record_hand(self, won: bool = False, hand_desc: str = "") -> None:
+        """Enregistre une manche complétée (tirage effectué)."""
+        self.hands += 1
+        if won:
+            self.wins += 1
+        if hand_desc:
+            self.last_hand_desc = str(hand_desc)
+
+    def format_summary(self) -> str:
+        """Formate un résumé compact pour l'overlay."""
+        profit_txt = (
+            "--" if self.last_session_profit is None
+            else f"{self.last_session_profit:+d}" if self.last_session_profit != 0 else "0"
+        )
+        if self.hands > 0:
+            return f"Session: {self.hands}M ({self.wins}W) | Profit: {profit_txt}"
+        return f"Session: {self.hands}M | Profit: {profit_txt}"

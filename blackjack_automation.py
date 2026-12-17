@@ -8,6 +8,7 @@ Inclut des garde-fous : arrêt d'urgence via touche Échap (ESC), coin haut-gauc
 
 import ctypes
 from ctypes import wintypes
+import random
 import threading
 import time
 
@@ -63,6 +64,163 @@ class _INPUT(ctypes.Structure):
         ("type", wintypes.DWORD),
         ("union", _INPUT_UNION),
     ]
+
+
+def _native_move_cursor(x: int, y: int) -> None:
+    """Déplace le curseur souris Windows sans cliquer."""
+    ctypes.windll.user32.SetCursorPos(int(x), int(y))
+
+
+def _get_screen_size() -> tuple[int, int]:
+    """Retourne les dimensions de l'écran principal (largeur, hauteur)."""
+    try:
+        user32 = ctypes.windll.user32
+        w = int(user32.GetSystemMetrics(0))
+        h = int(user32.GetSystemMetrics(1))
+        if w >= 320 and h >= 240:
+            return w, h
+    except Exception:
+        pass
+    return 1920, 1080
+
+
+def _check_failsafe_state(
+    abort_event: threading.Event | None = None,
+    use_os_failsafe: bool = True,
+) -> str | None:
+    """Vérifie événement d'arrêt, touche ESC et coin haut-gauche."""
+    if abort_event is not None and abort_event.is_set():
+        return "Arrêt demandé"
+    if use_os_failsafe:
+        if is_escape_pressed():
+            if abort_event is not None:
+                abort_event.set()
+            return "Arrêt d'urgence (ESC)"
+        if is_corner_failsafe():
+            if abort_event is not None:
+                abort_event.set()
+            return "Arrêt d'urgence (coin écran)"
+    return None
+
+
+def humanized_move_and_wait(
+    target_x: int,
+    target_y: int,
+    pre_click_delay_ms: int = 2000,
+    random_mouse_move: bool = True,
+    move_fn=None,
+    abort_event: threading.Event | None = None,
+    use_os_failsafe: bool = True,
+) -> tuple[bool, str]:
+    """
+    Effectue des mouvements aléatoires fluides (courbes de Bézier) sans entrer
+    dans le coin (0..5, 0..5), puis attend la fin du délai total avant le clic.
+    """
+    reason = _check_failsafe_state(abort_event, use_os_failsafe)
+    if reason is not None:
+        return False, reason
+
+    tx, ty = int(round(target_x)), int(round(target_y))
+    total_sec = max(0.0, float(pre_click_delay_ms) / 1000.0)
+    if not random_mouse_move and total_sec <= 0.0:
+        return True, ""
+
+    t_start = time.monotonic()
+
+    if random_mouse_move:
+        mover = move_fn or _native_move_cursor
+        sw, sh = _get_screen_size()
+        min_x, min_y = 40, 40
+        max_x, max_y = max(41, sw - 40), max(41, sh - 40)
+
+        def _clamp(px: float, py: float) -> tuple[int, int]:
+            return (
+                max(min_x, min(max_x, int(round(px)))),
+                max(min_y, min(max_y, int(round(py)))),
+            )
+
+        if move_fn is None:
+            try:
+                sx, sy = get_cursor_pos()
+            except Exception:
+                sx, sy = tx - random.randint(45, 160), ty - random.randint(35, 120)
+        else:
+            sx = tx - random.randint(45, 160)
+            sy = ty - random.randint(35, 120)
+        sx, sy = _clamp(sx, sy)
+
+        n_waypoints = random.choice((1, 2))
+        waypoints: list[tuple[int, int]] = []
+        for idx in range(n_waypoints):
+            frac = (idx + 1) / (n_waypoints + 1)
+            bx = sx + (tx - sx) * frac
+            by = sy + (ty - sy) * frac
+            waypoints.append(_clamp(bx + random.randint(-180, 180), by + random.randint(-120, 120)))
+
+        anchors = [(sx, sy)] + waypoints + [(tx, ty)]
+        n_segs = len(anchors) - 1
+        move_sec = total_sec * random.uniform(0.65, 0.80) if total_sec > 0.0 else 0.16
+
+        for seg_idx in range(n_segs):
+            p0x, p0y = anchors[seg_idx]
+            p2x, p2y = anchors[seg_idx + 1]
+            cx, cy = _clamp(
+                0.5 * (p0x + p2x) + random.randint(-100, 100),
+                0.5 * (p0y + p2y) + random.randint(-80, 80),
+            )
+            seg_sec = move_sec / n_segs
+            steps = max(8, min(40, int(round(seg_sec / 0.02))))
+            step_sec = seg_sec / steps
+            is_last_seg = (seg_idx == n_segs - 1)
+
+            for s in range(1, steps + 1):
+                reason = _check_failsafe_state(abort_event, use_os_failsafe)
+                if reason is not None:
+                    return False, reason
+
+                u = s / steps
+                e = u * u * (3.0 - 2.0 * u)
+                inv = 1.0 - e
+                bx = inv * inv * p0x + 2.0 * inv * e * cx + e * e * p2x
+                by = inv * inv * p0y + 2.0 * inv * e * cy + e * e * p2y
+
+                if is_last_seg and s == steps:
+                    px, py = tx, ty
+                else:
+                    px, py = _clamp(bx + random.randint(-2, 2), by + random.randint(-2, 2))
+
+                try:
+                    mover(px, py)
+                except Exception as exc:
+                    return False, f"Erreur mouvement souris ({px}, {py}) : {exc}"
+
+                rem_step = step_sec
+                while rem_step > 0.0:
+                    reason = _check_failsafe_state(abort_event, use_os_failsafe)
+                    if reason is not None:
+                        return False, reason
+                    chunk = min(0.02, rem_step)
+                    time.sleep(chunk)
+                    rem_step -= chunk
+
+        reason = _check_failsafe_state(abort_event, use_os_failsafe)
+        if reason is not None:
+            return False, reason
+        try:
+            mover(tx, ty)
+        except Exception as exc:
+            return False, f"Erreur mouvement final ({tx}, {ty}) : {exc}"
+
+    while True:
+        reason = _check_failsafe_state(abort_event, use_os_failsafe)
+        if reason is not None:
+            return False, reason
+        rem = total_sec - (time.monotonic() - t_start)
+        if rem <= 0.0:
+            break
+        time.sleep(min(0.02, rem))
+
+    return True, ""
 
 
 def _native_left_click(x: int, y: int) -> None:
@@ -132,6 +290,9 @@ class BlackjackAutomator:
         clear_delay_ms: int = 200,
         click_fn=None,
         use_os_failsafe: bool | None = None,
+        pre_click_delay_ms: int | None = None,
+        random_mouse_move: bool | None = None,
+        move_fn=None,
     ):
         self.click_delay_ms = max(20, int(click_delay_ms))
         self.chip_select_delay_ms = max(20, int(chip_select_delay_ms))
@@ -139,6 +300,13 @@ class BlackjackAutomator:
         self.clear_delay_ms = max(20, int(clear_delay_ms))
         self._click_fn = click_fn or _native_left_click
         self._use_os_failsafe = (click_fn is None) if use_os_failsafe is None else bool(use_os_failsafe)
+        if click_fn is None:
+            self.pre_click_delay_ms = 2000 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            self.random_mouse_move = True if random_mouse_move is None else bool(random_mouse_move)
+        else:
+            self.pre_click_delay_ms = 0 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            self.random_mouse_move = (move_fn is not None) if random_mouse_move is None else bool(random_mouse_move)
+        self._move_fn = move_fn
 
     def _check_abort(self, abort_event: threading.Event | None) -> str | None:
         if abort_event is not None and abort_event.is_set():
@@ -183,6 +351,19 @@ class BlackjackAutomator:
             return False, f"Coordonnées invalides ({ix}, {iy})"
         if point_in_any_rect(ix, iy, excluded_rects):
             return False, f"Clic refusé sur l'overlay ({ix}, {iy})"
+
+        if self.pre_click_delay_ms > 0 or self.random_mouse_move:
+            ok, reason = humanized_move_and_wait(
+                ix,
+                iy,
+                pre_click_delay_ms=self.pre_click_delay_ms,
+                random_mouse_move=self.random_mouse_move,
+                move_fn=self._move_fn,
+                abort_event=abort_event,
+                use_os_failsafe=self._use_os_failsafe,
+            )
+            if not ok:
+                return False, reason
 
         try:
             self._click_fn(ix, iy)

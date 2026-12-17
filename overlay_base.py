@@ -37,6 +37,8 @@ def load_config() -> dict:
         'scan_interval_ms': 120,
         'ocr_confidence_threshold': 0.45,
         'suit_match_threshold': 0.38,
+        'pre_click_delay_ms': 2000,
+        'random_mouse_move': True,
         'use_mss': True,
         'blackjack': {
             'log_file': 'detections.log',
@@ -88,6 +90,14 @@ def load_config() -> dict:
             'three_of_a_kind': 3,
             'two_pair': 2,
             'jacks_or_better': 1,
+            'auto_play': False,
+            'click_delay_ms': 130,
+            'card_click_delay_ms': 110,
+            'draw_delay_ms': 220,
+            'action_cooldown_ms': 900,
+            'deal_cooldown_ms': 2000,
+            'draw_cooldown_ms': 2000,
+            'draw_confirm_scans': 2,
         },
         'colors': {
             'stand': '#15803d',
@@ -123,6 +133,8 @@ def load_config() -> dict:
             cfg['scan_interval_ms'] = int(data['general'].get('scan_interval_ms', cfg['scan_interval_ms']))
             cfg['ocr_confidence_threshold'] = float(data['general'].get('ocr_confidence_threshold', cfg['ocr_confidence_threshold']))
             cfg['suit_match_threshold'] = float(data['general'].get('suit_match_threshold', cfg['suit_match_threshold']))
+            cfg['pre_click_delay_ms'] = int(data['general'].get('pre_click_delay_ms', cfg['pre_click_delay_ms']))
+            cfg['random_mouse_move'] = bool(data['general'].get('random_mouse_move', cfg['random_mouse_move']))
         if 'capture' in data:
             cfg['use_mss'] = bool(data['capture'].get('use_mss', cfg['use_mss']))
         for section in ('blackjack', 'poker', 'draw_poker', 'colors'):

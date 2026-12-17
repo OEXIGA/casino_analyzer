@@ -1,42 +1,3 @@
-2026-12-17 16:03:11 | D=3 | P=4,9 | conf=1.00 | action=STAND | stand=-0.252 hit=-0.291 double=-0.582
-2026-12-17 16:03:11 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:03:15 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:03:17 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:03:21 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:03:27 | AUTO | Auto Mise 1% (12) + Distribuer | OK | Mise 12 placée (1x1) → Distribuer cliqué
-2026-12-17 16:03:33 | D=7 | P=Q,3 | conf=0.82 | action=HIT | stand=-0.475 hit=-0.269 double=-0.587
-2026-12-17 16:03:33 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:03:36 | AUTO | Auto Mise 1% (11) + Distribuer | ERR | Bouton Effacer indisponible
-2026-12-17 16:03:38 | AUTO | Auto Mise 1% (11) + Distribuer | OK | Mise 11 placée (1x10 + 1x1) → Distribuer cliqué
-2026-12-17 16:03:44 | D=K | P=7,7 | conf=1.00 | action=HIT | stand=-0.576 hit=-0.500 double=-1.008 split=-0.730
-2026-12-17 16:03:44 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:03:48 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:03:52 | D=A | P=9,Q | conf=0.99 | action=STAND | stand=-0.115 hit=-0.786 double=-1.572
-2026-12-17 16:03:53 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 16:03:55 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 16:03:57 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:04:02 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:04:07 | D=6 | P=8,4 | conf=1.00 | action=STAND | stand=-0.154 hit=-0.171 double=-0.341
-2026-12-17 16:04:07 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:04:12 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:04:13 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:04:18 | D=Q | P=Q,2 | conf=0.86 | action=HIT | stand=-0.576 hit=-0.421 double=-0.878
-2026-12-17 16:04:18 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:04:23 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:04:26 | D=A | P=5,7 | conf=0.99 | action=HIT | stand=-0.769 hit=-0.519 double=-1.142
-2026-12-17 16:04:28 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 16:04:29 | AUTO | Auto Refuser assurance | OK | Bouton 'Non' cliqué
-2026-12-17 16:04:32 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:04:36 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:04:41 | D=K | P=K,5 | conf=0.86 | action=HIT | stand=-0.576 hit=-0.536 double=-1.073
-2026-12-17 16:04:41 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:04:46 | D=K | P=K,5,3 | conf=0.86 | action=STAND | stand=-0.242 hit=-0.669
-2026-12-17 16:04:46 | AUTO | Auto Rester | OK | Bouton 'Rester' cliqué
-2026-12-17 16:04:51 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:04:57 | D=Q | P=4,10 | conf=0.86 | action=HIT | stand=-0.576 hit=-0.500 double=-1.008
-2026-12-17 16:04:58 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
-2026-12-17 16:05:02 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
-2026-12-17 16:05:08 | D=3 | P=4,8 | conf=1.00 | action=HIT | stand=-0.252 hit=-0.234 double=-0.467
 2026-12-17 16:05:08 | AUTO | Auto Tirer | OK | Bouton 'Tirer' cliqué
 2026-12-17 16:05:13 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
 2026-12-17 16:05:15 | AUTO | Auto Distribuer (mise=11) | OK | Bouton 'Distribuer' cliqué
@@ -498,3 +459,42 @@
 2026-12-17 17:20:37 | P=K♠,J♣ | B=Q♥,9♣,K♦ | opp=1 | pot=380 | call=check | p_stack=1120 | opp_stacks=- | spr=3.0 | conf=0.99 | action=RAISE FORT | wr=85.2% | eff=85.2% | agg=0
 2026-12-17 17:20:39 | P=K♠,J♣ | B=Q♥,9♣,K♦,5♥,4♣ | opp=1 | pot=380 | call=check | p_stack=1120 | opp_stacks=- | spr=3.0 | conf=0.95 | action=RAISE FORT | wr=88.1% | eff=88.1% | agg=0
 2026-12-17 17:20:41 | P=K♦,J♦ | B=Q♥,9♣,K♠ | opp=1 | pot=380 | call=check | p_stack=1500 | opp_stacks=- | spr=4.0 | conf=0.99 | action=RAISE FORT | wr=85.2% | eff=85.2% | agg=0
+2026-12-17 17:42:48 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:42:53 | DRAW | C=J♥,4♣,7♥,J♦,Q♠ | keep=1,4 | hand=Paire de J | conf=0.99 | action=GARDER : #1 • #4 | ev=1.528x | gain=100.0%
+2026-12-17 17:42:54 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #1,#4 | cliquées: #1,#4)
+2026-12-17 17:42:57 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:43:00 | DRAW | C=Q♠,7♠,7♥,3♥,Q♥ | keep=1,2,3,5 | hand=Deux Paires (Q+7) | conf=1.00 | action=GARDER : #1 • #2 • #3 • #5 | ev=2.596x | gain=100.0%
+2026-12-17 17:43:01 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #1,#2,#3,#5 | cliquées: #1,#2,#3,#5)
+2026-12-17 17:43:04 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:43:07 | DRAW | C=5♦,4♠,7♣,8♠,10♣ | keep=aucune | hand=Carte Haute (10) | conf=1.00 | action=TOUT REMPLACER | ev=0.358x | gain=23.2%
+2026-12-17 17:43:09 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: aucune | cliquées: aucune)
+2026-12-17 17:43:11 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:43:15 | DRAW | C=10♣,J♠,7♥,9♠,A♥ | keep=2,5 | hand=Carte Haute (A) | conf=0.99 | action=GARDER : #2 • #5 | ev=0.474x | gain=37.5%
+2026-12-17 17:43:16 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #2,#5 | cliquées: #2,#5)
+2026-12-17 17:43:18 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:43:21 | DRAW | C=3♠,8♠,J♥,7♠,Q♦ | keep=3,5 | hand=Carte Haute (Q) | conf=1.00 | action=GARDER : #3 • #5 | ev=0.506x | gain=38.3%
+2026-12-17 17:43:22 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #3,#5 | cliquées: #3,#5)
+2026-12-17 17:43:24 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:43:50 | DRAW | C=Q♦,6♠,10♦,8♥,5♦ | keep=1,3 | hand=Carte Haute (Q) | conf=0.99 | action=GARDER : #1 • #3 | ev=0.477x | gain=26.3%
+2026-12-17 17:43:58 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #1,#3 | cliquées: #1,#3)
+2026-12-17 17:44:01 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:44:04 | DRAW | C=A♠,10♠,10♣,2♥,7♣ | keep=2,3 | hand=Petite Paire (10) | conf=1.00 | action=GARDER : #2 • #3 | ev=0.815x | gain=28.7%
+2026-12-17 17:44:05 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #2,#3 | cliquées: #2,#3)
+2026-12-17 17:44:09 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:44:11 | DRAW | C=J♠,K♠,A♦,3♣,6♣ | keep=1,2 | hand=Carte Haute (A) | conf=0.99 | action=GARDER : #1 • #2 | ev=0.596x | gain=38.2%
+2026-12-17 17:44:13 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #1,#2 | cliquées: #1,#2)
+2026-12-17 17:44:16 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:44:19 | DRAW | C=3♥,Q♥,7♦,5♠,J♥ | keep=2,5 | hand=Carte Haute (Q) | conf=0.99 | action=GARDER : #2 • #5 | ev=0.609x | gain=39.1%
+2026-12-17 17:44:20 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #2,#5 | cliquées: #2,#5)
+2026-12-17 17:44:23 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:44:26 | DRAW | C=7♣,3♦,Q♠,Q♦,4♠ | keep=3,4 | hand=Paire de Q | conf=1.00 | action=GARDER : #3 • #4 | ev=1.528x | gain=100.0%
+2026-12-17 17:44:27 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #3,#4 | cliquées: #3,#4)
+2026-12-17 17:44:31 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:44:35 | DRAW | C=3♣,6♥,7♥,8♠,9♠ | keep=2,3,4,5 | hand=Carte Haute (9) | conf=1.00 | action=GARDER : #2 • #3 • #4 • #5 | ev=0.681x | gain=17.0%
+2026-12-17 17:44:36 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #2,#3,#4,#5 | cliquées: #2,#3,#4,#5)
+2026-12-17 17:44:39 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:44:42 | DRAW | C=6♠,A♠,4♣,Q♠,4♥ | keep=3,5 | hand=Petite Paire (4) | conf=0.99 | action=GARDER : #3 • #5 | ev=0.815x | gain=28.7%
+2026-12-17 17:44:43 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #3,#5 | cliquées: #3,#5)
+2026-12-17 17:44:46 | DRAW_BOT | OK | Auto Distribuer | Bouton 'Distribuer (Deal)' cliqué
+2026-12-17 17:44:50 | DRAW | C=8♦,6♠,10♠,2♥,Q♥ | keep=5 | hand=Carte Haute (Q) | conf=1.00 | action=GARDER : #5 | ev=0.472x | gain=33.4%
+2026-12-17 17:44:51 | DRAW_BOT | OK | Auto Draw | Draw OK (gardées: #5 | cliquées: #5)

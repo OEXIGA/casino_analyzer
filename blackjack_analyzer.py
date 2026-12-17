@@ -156,9 +156,16 @@ class BlackjackPopupApp(OverlayApp):
 
     def _init_vars(self):
         ocr_thr = float(self._config.get('ocr_confidence_threshold', 0.45))
+        bj_cfg = self._config.get('blackjack', {})
+        pre_click_ms = int(bj_cfg.get('pre_click_delay_ms', self._config.get('pre_click_delay_ms', 2000)))
+        rand_move = bool(bj_cfg.get('random_mouse_move', self._config.get('random_mouse_move', True)))
         self.detector = BlackjackVisionDetector(ocr_conf_threshold=ocr_thr)
         self.zones = load_zones_from_file(self._zones_file, list(BASE_ZONE_SPECS.keys()))
-        self.automator = BlackjackAutomator(click_delay_ms=self._click_delay_ms)
+        self.automator = BlackjackAutomator(
+            click_delay_ms=self._click_delay_ms,
+            pre_click_delay_ms=pre_click_ms,
+            random_mouse_move=rand_move,
+        )
         self.session_stats = BlackjackSessionStats()
         self.bet_percent = tk.DoubleVar(value=self._default_bet_percent)
 
