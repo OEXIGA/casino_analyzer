@@ -787,6 +787,8 @@ def recommend_poker_decision(
             'stack_info': analyze_stacks(effective_pot, to_call, player_stack, opponent_stacks),
             'pot_odds': calculate_pot_odds(effective_pot, to_call),
             'risk_note': '',
+            'call_is_all_in': False,
+            'recommended_preset': None,
         }
 
     cfg = strategy_cfg or {}
@@ -928,10 +930,11 @@ def recommend_poker_decision(
             action in ('RAISE', 'RAISE FORT')
             and p_stack is not None
             and to_call >= 0.55 * p_stack
-            and allow_all_in
-            and unknown_suits == 0
         ):
-            action = "ALL-IN"
+            if allow_all_in and unknown_suits == 0:
+                action = "ALL-IN"
+            else:
+                action = "CALL" if effective_wr >= eff_call else "FOLD"
     else:
         if can_all_in:
             action = "ALL-IN"
@@ -943,11 +946,34 @@ def recommend_poker_decision(
             action = "CALL"
         else:
             action = "FOLD"
+        if (
+            not allow_all_in
+            and can_check is False
+            and action in ('RAISE', 'RAISE FORT')
+            and p_stack is not None
+            and to_call is not None
+            and to_call >= 0.55 * p_stack
+        ):
+            action = "CALL" if effective_wr >= thresholds['call'] else "FOLD"
 
     # Prudence supplémentaire si une enseigne est inconnue et que la main semble être une couleur
     if unknown_suits > 0 and action == 'RAISE FORT':
         if category in (4, 7, 8):
             action = "RAISE"
+
+    recommended_preset = None
+    if action == 'RAISE FORT':
+        if effective_pot is None or p_stack is None or effective_pot < 0.65 * p_stack:
+            recommended_preset = 'size_pot'
+        elif 0.5 * effective_pot < 0.65 * p_stack:
+            recommended_preset = 'size_half'
+        else:
+            recommended_preset = 'size_min'
+    elif action == 'RAISE':
+        if effective_pot is None or p_stack is None or 0.5 * effective_pot < 0.65 * p_stack:
+            recommended_preset = 'size_half'
+        else:
+            recommended_preset = 'size_min'
 
     sizing_hint = _format_sizing_hint(
         action,
@@ -976,6 +1002,8 @@ def recommend_poker_decision(
         'stack_info': stack_info,
         'pot_odds': pot_odds,
         'risk_note': ", ".join(risk_notes),
+        'call_is_all_in': call_is_all_in,
+        'recommended_preset': recommended_preset,
     }
 
 
@@ -1008,3 +1036,57 @@ def recommend_poker_action(
         strategy_cfg=strategy_cfg,
     )
     return dec['action'], dec['wr'], dec['hand_desc']
+
+
+class PokerSessionStats:
+    """Suivi des statistiques de session Poker (mains, actions et profit)."""
+
+    def __init__(self):
+        self.hands: int = 0
+        self.actions_count: dict[str, int] = {
+            'FOLD': 0,
+            'CHECK': 0,
+            'CALL': 0,
+            'RAISE': 0,
+            'RAISE FORT': 0,
+        }
+        self.session_profit: int | None = None
+        self._last_hand_key: tuple | None = None
+
+    def reset(self) -> None:
+        self.hands = 0
+        for k in self.actions_count:
+            self.actions_count[k] = 0
+        self.session_profit = None
+        self._last_hand_key = None
+
+    def record_hand(self, hole_cards_key: tuple | None) -> bool:
+        if not hole_cards_key or len(hole_cards_key) < 2:
+            return False
+        if hole_cards_key != self._last_hand_key:
+            self._last_hand_key = hole_cards_key
+            self.hands += 1
+            return True
+        return False
+
+    def record_action(self, action: str | None) -> None:
+        if not action:
+            return
+        act = str(action).upper()
+        self.actions_count[act] = self.actions_count.get(act, 0) + 1
+
+    def update_profit(self, session_profit: int | None) -> None:
+        if session_profit is not None:
+            self.session_profit = int(session_profit)
+
+    def format_summary(self) -> str:
+        profit = self.session_profit
+        prof_str = f"{profit:+d}" if profit is not None else "--"
+        f_cnt = self.actions_count.get('FOLD', 0)
+        c_cnt = self.actions_count.get('CHECK', 0) + self.actions_count.get('CALL', 0)
+        r_cnt = (
+            self.actions_count.get('RAISE', 0)
+            + self.actions_count.get('RAISE FORT', 0)
+            + self.actions_count.get('ALL-IN', 0)
+        )
+        return f"Session: {self.hands}M | Profit: {prof_str} | F:{f_cnt} C:{c_cnt} R:{r_cnt}"

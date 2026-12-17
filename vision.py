@@ -156,6 +156,30 @@ def _split_overlapping_card_blocks(blocks: list[tuple[int, int, int, int]]) -> l
     return slots
 
 
+def _split_blackjack_card_blocks(blocks: list[tuple[int, int, int, int]]) -> list[tuple[int, int, int, int]]:
+    """Découpe les blocs blancs Blackjack en emplacements de cartes (bandes chevauchées + carte finale)."""
+    slots: list[tuple[int, int, int, int]] = []
+    for x0, y0, x1, y1 in blocks:
+        bw = x1 - x0
+        bh = y1 - y0
+        if bh > 0 and bw > 0.90 * bh:
+            card_w = min(float(bw), 0.68 * bh)
+            exposed = max(0.0, float(bw) - card_w)
+            n_left = max(1, min(4, int(round(exposed / (0.36 * bh)))))
+            step_left = exposed / n_left if exposed > 0.0 else 0.0
+            for idx in range(n_left):
+                sx0 = int(round(x0 + idx * step_left))
+                sx1 = int(round(x0 + (idx + 1) * step_left))
+                if sx1 - sx0 >= 16:
+                    slots.append((sx0, y0, sx1, y1))
+            rx0 = int(round(x0 + exposed))
+            if x1 - rx0 >= 16:
+                slots.append((rx0, y0, x1, y1))
+        else:
+            slots.append((x0, y0, x1, y1))
+    return slots
+
+
 def _trim_white_with_offset(sub_rgb: np.ndarray) -> tuple[np.ndarray, int, int]:
     """Recadre sur le fond blanc réel de la carte en conservant le décalage (ox, oy)."""
     if sub_rgb.size == 0 or sub_rgb.shape[0] < 5 or sub_rgb.shape[1] < 5:
@@ -189,7 +213,10 @@ def _recognize_missed_slot_rank(
     sh = max(1.0, sy1 - sy0)
     cx0 = max(0, int(sx0) - 4)
     cy0 = max(0, int(sy0) - 2)
-    cx1 = min(w_img, int(sx0 + sw * 0.72))
+    if sw < 0.55 * sh:
+        cx1 = min(w_img, int(sx1) + 2)
+    else:
+        cx1 = min(w_img, int(sx0 + sw * 0.72))
     cy1 = min(h_img, int(sy0 + sh * 0.56))
     if cx1 - cx0 < 12 or cy1 - cy0 < 12:
         return None
@@ -851,13 +878,177 @@ def deduplicate_bj_corners(detections: list[dict], img_h: int) -> list[str]:
     return [d['rank'] for d in kept]
 
 
-class BlackjackVisionDetector:
-    """Détecteur local de rangs de cartes Blackjack via OpenCV + RapidOCR."""
+BLACKJACK_CHIP_DENOMINATIONS: tuple[int, ...] = (1, 5, 10, 25, 50, 100, 250, 500, 1000)
 
-    DEFAULT_FRACS = {
-        'dealer': (0.15, 0.10, 0.85, 0.48),
-        'player': (0.15, 0.50, 0.85, 0.90),
-    }
+BLACKJACK_DEFAULT_FRACS: dict[str, tuple[float, float, float, float]] = {
+    'dealer': (0.15, 0.10, 0.85, 0.48),
+    'player': (0.15, 0.50, 0.85, 0.90),
+    'balance': (0.72, 0.08, 0.96, 0.20),
+    'actions': (0.06, 0.30, 0.31, 0.62),
+    'betting': (0.38, 0.72, 0.82, 1.00),
+}
+
+_BJ_ALLOWED_MONEY_WORDS = {
+    'altecoin', 'altecoins', 'coin', 'coins', 'solde', 'balance',
+    'mise', 'en', 'jeu', 'gain', 'jeton', 'jetons', 'k', 'm', 'eur', 'usd',
+}
+_BJ_CHIP_TOKEN_MAP = {
+    '1': 1,
+    '5': 5,
+    '10': 10,
+    '25': 25,
+    '50': 50,
+    '100': 100,
+    '250': 250,
+    '500': 500,
+    '1k': 1000,
+    '1000': 1000,
+}
+
+
+def resolve_blackjack_zone_box(
+    key: str,
+    zones: dict,
+    img_size: tuple[int, int],
+) -> tuple[int, int, int, int]:
+    """Résout la boîte (x0, y0, x1, y1) d'une zone Blackjack (calibrée ou par défaut)."""
+    w, h = img_size
+    box = zones.get(key) if zones else None
+    if box is not None and len(box) == 4:
+        x0, y0, x1, y1 = box
+    else:
+        fracs = BLACKJACK_DEFAULT_FRACS[key]
+        x0, y0, x1, y1 = (w * fracs[0], h * fracs[1], w * fracs[2], h * fracs[3])
+    x0 = max(0, min(w - 1, int(x0)))
+    y0 = max(0, min(h - 1, int(y0)))
+    x1 = max(x0 + 1, min(w, int(x1)))
+    y1 = max(y0 + 1, min(h, int(y1)))
+    return (x0, y0, x1, y1)
+
+
+def parse_bj_money_amount(text: str, allow_zero: bool = True) -> int | None:
+    """
+    Extrait un montant entier depuis un texte UI Blackjack (Altemarket ou générique).
+    Gère '1200altecoins', '1 200 altecoins', '0', '1', '2.5k', '$50', '€100'.
+    Rejette les tirets ('—', '一', '-'), symboles '%', '/', ':', '+', et pseudos.
+    """
+    if not text:
+        return None
+    raw = str(text).strip()
+    if not raw or raw in ('-', '--', '—', '–', '一', '_'):
+        return None
+    if any(c in raw for c in ('%', '/', ':', '+', '—', '一')):
+        return None
+
+    norm_words = [w.lower().translate(_ACCENT_TRANS) for w in _WORD_ALPHA_RE.findall(raw)]
+    if any(w not in _BJ_ALLOWED_MONEY_WORDS for w in norm_words):
+        return None
+
+    # Suffixe K / M (ex: "2.5k", "1.2M")
+    cleaned = re.sub(
+        r'\b(?:' + '|'.join(_BJ_ALLOWED_MONEY_WORDS - {'k', 'm'}) + r')\b',
+        '',
+        raw,
+        flags=re.IGNORECASE,
+    ).strip()
+    m_km = _KM_AMOUNT_RE.match(cleaned)
+    if m_km:
+        num = float(m_km.group(1).replace(',', '.'))
+        mult = 1000 if m_km.group(2).lower() == 'k' else 1_000_000
+        val = int(round(num * mult))
+        if val == 0 and allow_zero:
+            return 0
+        return val if val >= 1 else None
+
+    num_part = re.sub(r'[A-Za-zÀ-ÿ$€£]+', ' ', raw).strip()
+    if not num_part:
+        return None
+    m_num = re.search(r'\d[\d\s.,]*', num_part)
+    if not m_num:
+        return None
+    token = re.sub(r'\s+', '', m_num.group(0))
+    if not token:
+        return None
+
+    if re.fullmatch(r'\d{1,3}(?:[.,]\d{3})+', token):
+        val = int(re.sub(r'[.,]', '', token))
+    elif re.fullmatch(r'\d+[.,]\d{1,2}', token):
+        val = int(round(float(token.replace(',', '.'))))
+    else:
+        digits = re.sub(r'\D', '', token)
+        if not digits:
+            return None
+        val = int(digits)
+
+    if val == 0:
+        return 0 if allow_zero else None
+    return val if val >= 1 else None
+
+
+def _is_button_enabled(
+    rgb_arr: np.ndarray,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+) -> bool:
+    """Vérifie le contraste texte/fond d'un bouton dans l'image non-upscalée."""
+    h, w = rgb_arr.shape[:2]
+    cx = 0.5 * (x0 + x1)
+    cy = 0.5 * (y0 + y1)
+    bw = max(1.0, x1 - x0)
+    bh = max(1.0, y1 - y0)
+    pad_x = max(20.0, 0.6 * bw)
+    pad_y = max(8.0, 0.7 * bh)
+    px0 = max(0, int(cx - pad_x))
+    px1 = min(w, int(cx + pad_x))
+    py0 = max(0, int(cy - pad_y))
+    py1 = min(h, int(cy + pad_y))
+    if px1 <= px0 or py1 <= py0:
+        return False
+    patch = rgb_arr[py0:py1, px0:px1]
+    gray = cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY)
+    p50 = float(np.percentile(gray, 50))
+    p95 = float(np.percentile(gray, 95))
+    max_val = int(gray.max())
+    return bool(max_val >= 155 and p95 >= 130.0 and (p95 - p50) >= 50.0)
+
+
+def _normalize_bj_ui_token(text: str) -> str:
+    """Normalise un libellé de bouton Blackjack (minuscules, sans accents ni ponctuation)."""
+    lower = str(text).strip().lower().translate(_ACCENT_TRANS)
+    return re.sub(r'[^a-z0-9]+', '', lower)
+
+
+def _match_action_button_key(norm: str, has_insurance_ctx: bool = False) -> str | None:
+    """Associe un texte normalisé à un identifiant canonique de bouton d'action."""
+    if not norm:
+        return None
+    if 'miseenjeu' in norm:
+        return None
+    if any(k in norm for k in ('distribuer', 'distrib', 'deal')):
+        return 'deal'
+    if any(k in norm for k in ('tirer', 'tire', 'hit')):
+        return 'hit'
+    if any(k in norm for k in ('rester', 'rest', 'stand')):
+        return 'stand'
+    if any(k in norm for k in ('doubler', 'doubl')):
+        return 'double'
+    if any(k in norm for k in ('separer', 'separ', 'split')):
+        return 'split'
+    if any(k in norm for k in ('rejouer', 'nouvelle', 'rebet', 'mememise')):
+        return 'new_round'
+    if any(k in norm for k in ('refuser', 'passer', 'noinsurance')) or norm == 'non':
+        return 'insurance_no'
+    if any(k in norm for k in ('assurer', 'assurance')) or (has_insurance_ctx and norm == 'oui'):
+        return 'insurance_yes'
+    return None
+
+
+class BlackjackVisionDetector:
+    """Détecteur local Blackjack : cartes (rangs), solde, boutons, mise, gains et jetons."""
+
+    DEFAULT_FRACS = BLACKJACK_DEFAULT_FRACS
 
     def __init__(self, ocr_conf_threshold: float = 0.45):
         self.ocr_conf_threshold = float(ocr_conf_threshold)
@@ -866,6 +1057,15 @@ class BlackjackVisionDetector:
         self._last_active_hand: int | None = None
         self._last_conf: float = 0.0
         self._recheck_next: dict[str, bool] = {'dealer': False, 'player': False}
+        self._last_buttons: dict[str, dict] = {}
+        self._last_chips: dict[int, dict] = {}
+        self._last_money: dict[str, dict] = {
+            'balance': {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0},
+            'current_bet': {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0},
+            'gain': {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0},
+        }
+        self._last_phase: str = 'unknown'
+        self._last_ui_refresh_ts: float = 0.0
 
     def reset_cache(self):
         self._prev_thumbs.clear()
@@ -873,18 +1073,18 @@ class BlackjackVisionDetector:
         self._last_active_hand = None
         self._last_conf = 0.0
         self._recheck_next = {'dealer': False, 'player': False}
+        self._last_buttons = {}
+        self._last_chips = {}
+        self._last_money = {
+            'balance': {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0},
+            'current_bet': {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0},
+            'gain': {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0},
+        }
+        self._last_phase = 'unknown'
+        self._last_ui_refresh_ts = 0.0
 
-    def has_changed(self, pil_img: Image.Image, key: str) -> bool:
-        thumb = np.asarray(pil_img.convert('L').resize((64, 32), Image.BILINEAR), dtype=np.float32)
-        prev = self._prev_thumbs.get(key)
-        if prev is None:
-            self._prev_thumbs[key] = thumb
-            return True
-        abs_diff = np.abs(thumb - prev)
-        if float(np.percentile(abs_diff, 95)) >= 7.5 or float(np.mean(abs_diff)) >= 2.2:
-            self._prev_thumbs[key] = thumb
-            return True
-        return False
+    def has_changed(self, pil_img: Image.Image, key: str, sensitive: bool = False) -> bool:
+        return _has_zone_changed(self._prev_thumbs, pil_img, key, sensitive=sensitive)
 
     def _extract_ocr_dets(self, work_arr: np.ndarray) -> list[dict]:
         ocr_res, _ = get_shared_ocr()(work_arr)
@@ -964,13 +1164,13 @@ class BlackjackVisionDetector:
         work_arr = preprocess_card_crop(raw_arr)
         detections = self._extract_ocr_dets(work_arr)
 
-        slots = _split_overlapping_card_blocks(local_blocks)
-        if len(slots) >= 2:
+        slots = _split_blackjack_card_blocks(local_blocks)
+        if slots:
             fallbacks = 0
             for lx0, ly0, lx1, ly1 in slots:
-                if fallbacks >= 3:
+                if fallbacks >= 5:
                     break
-                sx0, sx1 = lx0 * scale - 6.0, lx1 * scale + 6.0
+                sx0, sx1 = lx0 * scale - 4.0, lx1 * scale + 4.0
                 if any(sx0 <= d['cx'] <= sx1 for d in detections):
                     continue
                 fallbacks += 1
@@ -1099,21 +1299,509 @@ class BlackjackVisionDetector:
         avg_conf = (sum(confs) / len(confs)) if confs else 0.0
         return hands, active_idx, avg_conf
 
-    def analyze_screenshot(self, full_img: Image.Image, zones: dict, force: bool = False) -> dict:
-        crops = {
-            key: crop_box(full_img, zones.get(key), self.DEFAULT_FRACS[key])
-            for key in ('dealer', 'player')
-        }
-        changed = {key: self.has_changed(crops[key], key) for key in ('dealer', 'player')}
+    @staticmethod
+    def _run_scaled_ocr(rgb_arr: np.ndarray, scale: float, conf_threshold: float) -> list[dict]:
+        """Exécute RapidOCR sur `rgb_arr` (éventuellement agrandi) et ramène les boîtes à l'échelle 1:1."""
+        if rgb_arr.size == 0 or rgb_arr.shape[0] < 8 or rgb_arr.shape[1] < 8:
+            return []
+        if scale != 1.0:
+            work = cv2.resize(
+                rgb_arr,
+                (max(1, int(round(rgb_arr.shape[1] * scale))), max(1, int(round(rgb_arr.shape[0] * scale)))),
+                interpolation=cv2.INTER_CUBIC if scale > 1.0 else cv2.INTER_AREA,
+            )
+        else:
+            work = rgb_arr
+        ocr_res, _ = get_shared_ocr()(work)
+        items: list[dict] = []
+        for item in (ocr_res or []):
+            if not item or len(item) < 3:
+                continue
+            box, raw_txt, score = item[0], str(item[1]).strip(), item[2]
+            try:
+                conf = float(score)
+            except (TypeError, ValueError):
+                continue
+            if conf < conf_threshold:
+                continue
+            xs = [pt[0] / scale for pt in box]
+            ys = [pt[1] / scale for pt in box]
+            x0, x1 = float(min(xs)), float(max(xs))
+            y0, y1 = float(min(ys)), float(max(ys))
+            items.append({
+                'raw': raw_txt,
+                'norm': _normalize_bj_ui_token(raw_txt),
+                'conf': conf,
+                'x0': x0,
+                'y0': y0,
+                'x1': x1,
+                'y1': y1,
+                'cx': 0.5 * (x0 + x1),
+                'cy': 0.5 * (y0 + y1),
+                'bw': max(1.0, x1 - x0),
+                'bh': max(1.0, y1 - y0),
+            })
+        return items
 
-        # Évite la boucle infinie de double-OCR quand la table est vide et immobile
-        need_ocr = {
+    def detect_balance(self, pil_img: Image.Image, offset: tuple[int, int] = (0, 0)) -> dict:
+        """Détecte le solde (altecoins / devise) dans la zone supérieure droite."""
+        empty = {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0}
+        if pil_img.width < 10 or pil_img.height < 10:
+            return empty
+        arr = np.asarray(pil_img.convert('RGB'), dtype=np.uint8)
+        h, w = arr.shape[:2]
+        scale = 2.0 if (w < 520 or h < 140) else 1.0
+        items = self._run_scaled_ocr(arr, scale, self.ocr_conf_threshold)
+        if not items:
+            return empty
+
+        ox, oy = int(offset[0]), int(offset[1])
+        currency_kws = ('altecoin', 'coin', 'solde', 'balance')
+
+        # Passe 1 : boîte contenant directement la devise + montant
+        for it in items:
+            if any(k in it['norm'] for k in currency_kws) or any(s in it['raw'] for s in ('$', '€', '£')):
+                amt = parse_bj_money_amount(it['raw'], allow_zero=True)
+                if amt is not None:
+                    bbox = (ox + int(round(it['x0'])), oy + int(round(it['y0'])),
+                            ox + int(round(it['x1'])), oy + int(round(it['y1'])))
+                    return {
+                        'amount': amt,
+                        'raw': it['raw'],
+                        'bbox': bbox,
+                        'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                        'conf': it['conf'],
+                    }
+
+        # Passe 2 : nombre aligné horizontalement à gauche d'un mot devise séparé
+        for it_kw in items:
+            if any(k in it_kw['norm'] for k in currency_kws):
+                for it_num in items:
+                    if it_num is it_kw:
+                        continue
+                    if (
+                        abs(it_num['cy'] - it_kw['cy']) <= max(14.0, it_kw['bh'])
+                        and -4.0 <= (it_kw['x0'] - it_num['x1']) <= 45.0
+                    ):
+                        amt = parse_bj_money_amount(it_num['raw'], allow_zero=True)
+                        if amt is not None:
+                            bbox = (ox + int(round(it_num['x0'])), oy + int(round(it_num['y0'])),
+                                    ox + int(round(it_num['x1'])), oy + int(round(it_num['y1'])))
+                            return {
+                                'amount': amt,
+                                'raw': f"{it_num['raw']} {it_kw['raw']}",
+                                'bbox': bbox,
+                                'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                                'conf': min(it_num['conf'], it_kw['conf']),
+                            }
+
+        # Passe 3 : premier montant valide dans la zone
+        for it in items:
+            amt = parse_bj_money_amount(it['raw'], allow_zero=True)
+            if amt is not None:
+                bbox = (ox + int(round(it['x0'])), oy + int(round(it['y0'])),
+                        ox + int(round(it['x1'])), oy + int(round(it['y1'])))
+                return {
+                    'amount': amt,
+                    'raw': it['raw'],
+                    'bbox': bbox,
+                    'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                    'conf': it['conf'],
+                }
+        return empty
+
+    def _read_value_below_label(
+        self,
+        arr: np.ndarray,
+        label_item: dict,
+        items: list[dict],
+        offset: tuple[int, int],
+    ) -> dict:
+        """Lit la valeur numérique affichée sous un libellé ('Mise en jeu', 'Gain')."""
+        h, w = arr.shape[:2]
+        ox, oy = int(offset[0]), int(offset[1])
+        lx0, ly1, lx1, lh = label_item['x0'], label_item['y1'], label_item['x1'], label_item['bh']
+
+        # 1. Chercher parmi les boîtes OCR déjà détectées juste sous le libellé
+        for it in items:
+            if it is label_item:
+                continue
+            if (
+                it['x1'] >= lx0 - 15.0
+                and it['x0'] <= max(lx1 + 45.0, lx0 + 80.0)
+                and (ly1 - 2.0) <= it['y0'] <= (ly1 + max(28.0, 2.8 * lh))
+            ):
+                amt = parse_bj_money_amount(it['raw'], allow_zero=True)
+                if amt is not None:
+                    bbox = (ox + int(round(it['x0'])), oy + int(round(it['y0'])),
+                            ox + int(round(it['x1'])), oy + int(round(it['y1'])))
+                    return {
+                        'amount': amt,
+                        'raw': it['raw'],
+                        'bbox': bbox,
+                        'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                        'conf': it['conf'],
+                    }
+
+        # 2. Sous-crop agrandi 3x sur le fond d'origine (use_det=True lit fidèlement '0' et '1')
+        cx0 = max(0, int(lx0) - 8)
+        cx1 = min(w, int(max(lx1 + 30.0, lx0 + 80.0)))
+        cy0 = max(0, int(ly1) - 2)
+        cy1 = min(h, int(ly1 + max(24.0, 2.6 * lh)))
+        if cx1 - cx0 >= 10 and cy1 - cy0 >= 8:
+            sub = arr[cy0:cy1, cx0:cx1]
+            sub_items = self._run_scaled_ocr(sub, 3.0, min(0.35, self.ocr_conf_threshold))
+            for it in sub_items:
+                amt = parse_bj_money_amount(it['raw'], allow_zero=True)
+                if amt is not None:
+                    bbox = (ox + cx0 + int(round(it['x0'])), oy + cy0 + int(round(it['y0'])),
+                            ox + cx0 + int(round(it['x1'])), oy + cy0 + int(round(it['y1'])))
+                    return {
+                        'amount': amt,
+                        'raw': it['raw'],
+                        'bbox': bbox,
+                        'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                        'conf': it['conf'],
+                    }
+        return {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0}
+
+    def detect_action_panel(
+        self,
+        pil_img: Image.Image,
+        offset: tuple[int, int] = (0, 0),
+    ) -> tuple[dict[str, dict], dict[str, dict]]:
+        """Détecte les boutons d'action (Distribuer, Tirer, Rester, Doubler, Séparer...) et Mise en jeu / Gain."""
+        buttons: dict[str, dict] = {}
+        money_info: dict[str, dict] = {
+            'current_bet': {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0},
+            'gain': {'amount': None, 'raw': '', 'bbox': None, 'center': None, 'conf': 0.0},
+        }
+        if pil_img.width < 10 or pil_img.height < 10:
+            return buttons, money_info
+
+        arr = np.asarray(pil_img.convert('RGB'), dtype=np.uint8)
+        w = arr.shape[1]
+        scale = 2.5 if w < 320 else (2.0 if w < 500 else (1.2 if w < 750 else 1.0))
+        items = self._run_scaled_ocr(arr, scale, self.ocr_conf_threshold)
+        if not items:
+            return buttons, money_info
+
+        ox, oy = int(offset[0]), int(offset[1])
+        has_insurance_ctx = any(
+            k in it['norm'] for it in items for k in ('assur', 'refuser', 'noinsurance')
+        )
+
+        bet_label = None
+        gain_label = None
+        for it in items:
+            norm = it['norm']
+            if 'miseenjeu' in norm or (norm == 'mise' and bet_label is None):
+                bet_label = it
+                continue
+            if any(k in norm for k in ('gain', 'gan', 'gein')) and gain_label is None:
+                gain_label = it
+                continue
+
+            key = _match_action_button_key(norm, has_insurance_ctx=has_insurance_ctx)
+            if key is None:
+                continue
+            enabled = _is_button_enabled(arr, it['x0'], it['y0'], it['x1'], it['y1'])
+            bbox = (ox + int(round(it['x0'])), oy + int(round(it['y0'])),
+                    ox + int(round(it['x1'])), oy + int(round(it['y1'])))
+            candidate = {
+                'label': it['raw'],
+                'bbox': bbox,
+                'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                'enabled': enabled,
+                'conf': it['conf'],
+            }
+            if key not in buttons or candidate['conf'] > buttons[key]['conf']:
+                buttons[key] = candidate
+
+        if bet_label is not None:
+            money_info['current_bet'] = self._read_value_below_label(arr, bet_label, items, offset)
+        if gain_label is not None:
+            money_info['gain'] = self._read_value_below_label(arr, gain_label, items, offset)
+        return buttons, money_info
+
+    def detect_betting_zone(
+        self,
+        pil_img: Image.Image,
+        offset: tuple[int, int] = (0, 0),
+    ) -> tuple[dict[str, dict], dict[int, dict]]:
+        """Détecte le cercle jaune MISE, les boutons Annuler/Effacer et les 9 jetons (1..1k)."""
+        betting_buttons: dict[str, dict] = {}
+        chips: dict[int, dict] = {}
+        if pil_img.width < 10 or pil_img.height < 10:
+            return betting_buttons, chips
+
+        arr = np.asarray(pil_img.convert('RGB'), dtype=np.uint8)
+        h, w = arr.shape[:2]
+        ox, oy = int(offset[0]), int(offset[1])
+        scale = 2.0 if w < 550 else (1.4 if w < 800 else 1.0)
+        items = self._run_scaled_ocr(arr, scale, self.ocr_conf_threshold)
+
+        ocr_mise = None
+        ocr_chip_candidates: list[tuple[int, dict]] = []
+        for it in items:
+            norm = it['norm']
+            if any(k in norm for k in ('annul', 'arnul', 'arnus', 'undo')):
+                bbox = (ox + int(round(it['x0'])), oy + int(round(it['y0'])),
+                        ox + int(round(it['x1'])), oy + int(round(it['y1'])))
+                betting_buttons['undo'] = {
+                    'label': it['raw'],
+                    'bbox': bbox,
+                    'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                    'enabled': _is_button_enabled(arr, it['x0'], it['y0'], it['x1'], it['y1']),
+                    'conf': it['conf'],
+                }
+            elif any(k in norm for k in ('effac', 'efac', 'elac', 'facer', 'clear')):
+                bbox = (ox + int(round(it['x0'])), oy + int(round(it['y0'])),
+                        ox + int(round(it['x1'])), oy + int(round(it['y1'])))
+                betting_buttons['clear'] = {
+                    'label': it['raw'],
+                    'bbox': bbox,
+                    'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                    'enabled': _is_button_enabled(arr, it['x0'], it['y0'], it['x1'], it['y1']),
+                    'conf': it['conf'],
+                }
+            elif norm == 'mise':
+                ocr_mise = it
+            elif norm in _BJ_CHIP_TOKEN_MAP and it['cy'] >= h * 0.45:
+                ocr_chip_candidates.append((_BJ_CHIP_TOKEN_MAP[norm], it))
+
+        # Cercle jaune MISE par HSV (fonctionne même quand un jeton recouvre le mot 'MISE')
+        btn_top_local = min(
+            (b['bbox'][1] - oy for b in betting_buttons.values()),
+            default=h,
+        )
+        y_limit = min(int(h * 0.75), max(30, btn_top_local - 18))
+        hsv_top = cv2.cvtColor(arr[:y_limit, :], cv2.COLOR_RGB2HSV)
+        ymask = (
+            (hsv_top[:, :, 0] >= 18)
+            & (hsv_top[:, :, 0] <= 38)
+            & (hsv_top[:, :, 1] >= 95)
+            & (hsv_top[:, :, 2] >= 110)
+        ).astype(np.uint8) * 255
+        ymask = cv2.morphologyEx(ymask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+        cnts, _ = cv2.findContours(ymask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        best_ring = None
+        best_area = 0
+        min_ring_sz = max(28, int(w * 0.08))
+        for cnt in cnts:
+            x, y, cw, ch = cv2.boundingRect(cnt)
+            if cw >= min_ring_sz and ch >= min_ring_sz and 0.70 <= (cw / max(1.0, float(ch))) <= 1.35:
+                area = cw * ch
+                if area > best_area:
+                    best_area = area
+                    best_ring = (x, y, x + cw, y + ch)
+
+        local_bet_y1 = None
+        if best_ring is not None:
+            rx0, ry0, rx1, ry1 = best_ring
+            local_bet_y1 = ry1
+            bbox = (ox + rx0, oy + ry0, ox + rx1, oy + ry1)
+            betting_buttons['bet_spot'] = {
+                'label': 'MISE',
+                'bbox': bbox,
+                'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                'enabled': True,
+                'conf': 0.95,
+            }
+        elif ocr_mise is not None:
+            local_bet_y1 = int(round(ocr_mise['y1']))
+            bbox = (ox + int(round(ocr_mise['x0'])), oy + int(round(ocr_mise['y0'])),
+                    ox + int(round(ocr_mise['x1'])), oy + int(round(ocr_mise['y1'])))
+            betting_buttons['bet_spot'] = {
+                'label': ocr_mise['raw'],
+                'bbox': bbox,
+                'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                'enabled': True,
+                'conf': ocr_mise['conf'],
+            }
+
+        # Filtrage de la rangée horizontale des jetons lus en OCR
+        confirmed: dict[int, dict] = {}
+        if ocr_chip_candidates:
+            med_cy = float(np.median([it['cy'] for _, it in ocr_chip_candidates]))
+            y_tol = max(14.0, h * 0.14)
+            for val, it in ocr_chip_candidates:
+                if abs(it['cy'] - med_cy) <= y_tol and it['cy'] < btn_top_local:
+                    if val not in confirmed or it['conf'] > confirmed[val]['conf']:
+                        confirmed[val] = {
+                            'cx': it['cx'],
+                            'cy': it['cy'],
+                            'conf': it['conf'],
+                            'inferred': False,
+                        }
+
+        # Détection des contours circulaires de jetons + OCR direct sur ceux manqués (ex: '5', '1k')
+        band_y0 = max(int(h * 0.42), (local_bet_y1 - 4) if local_bet_y1 is not None else int(h * 0.48))
+        band_y1 = min(h, btn_top_local + 2) if betting_buttons.keys() & {'undo', 'clear'} else int(h * 0.94)
+        if confirmed and (band_y1 - band_y0) > int(h * 0.35):
+            c_med_y = float(np.median([c['cy'] for c in confirmed.values()]))
+            half_band = max(26, int(h * 0.18))
+            band_y0 = max(band_y0, int(c_med_y - half_band))
+            band_y1 = min(band_y1, int(c_med_y + half_band))
+
+        contours_local: list[tuple[float, float, int, int]] = []
+        if band_y1 - band_y0 >= 18:
+            strip = arr[band_y0:band_y1, :]
+            bg_col = np.median(strip.reshape(-1, 3), axis=0)
+            dist = np.linalg.norm(strip.astype(np.float32) - bg_col, axis=2)
+            cmask = (dist > 32.0).astype(np.uint8) * 255
+            cmask = cv2.erode(cmask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)), iterations=1)
+            c_cnts, _ = cv2.findContours(cmask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            for cnt in c_cnts:
+                x, y, cw, ch = cv2.boundingRect(cnt)
+                if cw >= 16 and ch >= 16 and 0.68 <= (cw / max(1.0, float(ch))) <= 1.40:
+                    ccx = x + 0.5 * cw
+                    ccy = band_y0 + y + 0.5 * ch
+                    contours_local.append((ccx, ccy, cw, ch))
+
+                    # Si aucune détection OCR à proximité, tenter reconnaissance directe sur le cœur du jeton
+                    if any(abs(c['cx'] - ccx) <= max(14.0, cw * 0.6) for c in confirmed.values()):
+                        continue
+                    px = int(cw * 0.18)
+                    py = int(ch * 0.24)
+                    inner = strip[y + py:y + ch - py, x + px:x + cw - px]
+                    if inner.size <= 0 or inner.shape[0] < 4 or inner.shape[1] < 4:
+                        continue
+                    up = cv2.resize(inner, (inner.shape[1] * 3, inner.shape[0] * 3), interpolation=cv2.INTER_CUBIC)
+                    rec_res, _ = get_shared_ocr()(up, use_det=False, use_cls=False, use_rec=True)
+                    for r_item in (rec_res or []):
+                        if not r_item or len(r_item) < 2:
+                            continue
+                        tok = _normalize_bj_ui_token(str(r_item[0]))
+                        try:
+                            r_conf = float(r_item[1])
+                        except (TypeError, ValueError):
+                            continue
+                        if tok in _BJ_CHIP_TOKEN_MAP and r_conf >= 0.38:
+                            val = _BJ_CHIP_TOKEN_MAP[tok]
+                            if val not in confirmed or r_conf > confirmed[val]['conf']:
+                                confirmed[val] = {
+                                    'cx': ccx,
+                                    'cy': ccy,
+                                    'conf': r_conf,
+                                    'inferred': False,
+                                }
+
+        # Complétion / recalage géométrique sur la grille des 9 jetons
+        denom_index = {val: idx for idx, val in enumerate(BLACKJACK_CHIP_DENOMINATIONS)}
+        pts = [(denom_index[val], info['cx'], info['cy']) for val, info in confirmed.items() if val in denom_index]
+        est_r = 14.0
+        if len(pts) >= 2:
+            slopes = [
+                (pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0])
+                for i in range(len(pts))
+                for j in range(i + 1, len(pts))
+                if pts[j][0] != pts[i][0]
+            ]
+            pos_slopes = [s for s in slopes if s > 12.0]
+            if pos_slopes:
+                step = float(np.median(pos_slopes))
+                x0_grid = float(np.median([cx - idx * step for idx, cx, _ in pts]))
+                y_grid = float(np.median([cy for _, _, cy in pts]))
+                est_r = max(10.0, step * 0.45)
+
+                for idx, val in enumerate(BLACKJACK_CHIP_DENOMINATIONS):
+                    if val in confirmed:
+                        continue
+                    px = x0_grid + idx * step
+                    py = y_grid
+                    if not (0.0 <= px < float(w) and 0.0 <= py < float(h)):
+                        continue
+                    # Recalage éventuel sur un contour circulaire proche
+                    snap = None
+                    best_d = 0.35 * step
+                    for ccx, ccy, cw, ch in contours_local:
+                        d = abs(ccx - px)
+                        if d <= best_d and abs(ccy - py) <= max(14.0, 0.5 * step):
+                            best_d = d
+                            snap = (ccx, ccy)
+                    if snap is not None:
+                        px, py = snap
+                    confirmed[val] = {
+                        'cx': px,
+                        'cy': py,
+                        'conf': 0.70,
+                        'inferred': True,
+                    }
+
+        if contours_local and est_r == 14.0:
+            est_r = max(10.0, 0.5 * float(np.median([c[2] for c in contours_local])))
+
+        for val in BLACKJACK_CHIP_DENOMINATIONS:
+            info = confirmed.get(val)
+            if info is None:
+                continue
+            cx_l, cy_l = info['cx'], info['cy']
+            bx0 = max(0, int(round(cx_l - est_r)))
+            by0 = max(0, int(round(cy_l - est_r)))
+            bx1 = min(w, int(round(cx_l + est_r)))
+            by1 = min(h, int(round(cy_l + est_r)))
+            patch = arr[by0:by1, bx0:bx1]
+            selected = False
+            if patch.size > 0:
+                p_hsv = cv2.cvtColor(patch, cv2.COLOR_RGB2HSV)
+                white_edge = (p_hsv[:, :, 1] <= 55) & (p_hsv[:, :, 2] >= 220)
+                selected = float(np.mean(white_edge)) >= 0.25
+            chips[val] = {
+                'value': val,
+                'bbox': (ox + bx0, oy + by0, ox + bx1, oy + by1),
+                'center': (ox + int(round(cx_l)), oy + int(round(cy_l))),
+                'conf': info['conf'],
+                'inferred': info['inferred'],
+                'selected': selected,
+            }
+
+        return betting_buttons, chips
+
+    @staticmethod
+    def _infer_phase(buttons: dict[str, dict], dealer: list[str], player_hands: list[list[str]]) -> str:
+        """Déduit la phase actuelle de la manche Blackjack."""
+        ins_no = buttons.get('insurance_no')
+        if ins_no and ins_no.get('enabled'):
+            return 'insurance'
+        hit_btn = buttons.get('hit')
+        stand_btn = buttons.get('stand')
+        if (hit_btn and hit_btn.get('enabled')) or (stand_btn and stand_btn.get('enabled')):
+            return 'playing'
+        if 'deal' in buttons:
+            return 'betting'
+        if 'new_round' in buttons:
+            return 'round_over'
+        if len(dealer) >= 1 and any(len(h) >= 2 for h in player_hands):
+            return 'playing'
+        return 'unknown'
+
+    def analyze_screenshot(self, full_img: Image.Image, zones: dict, force: bool = False) -> dict:
+        boxes = {
+            key: resolve_blackjack_zone_box(key, zones, full_img.size)
+            for key in BLACKJACK_DEFAULT_FRACS
+        }
+        crops = {key: full_img.crop(boxes[key]) for key in BLACKJACK_DEFAULT_FRACS}
+        changed = {
+            key: self.has_changed(crops[key], key, sensitive=(key in ('balance', 'actions', 'betting')))
+            for key in BLACKJACK_DEFAULT_FRACS
+        }
+
+        now = time.monotonic()
+        ui_periodic = (now - self._last_ui_refresh_ts) >= 0.40
+
+        need_cards = {
             key: bool(force or changed[key] or self._recheck_next[key])
             for key in ('dealer', 'player')
         }
-        self._recheck_next = dict(changed)
+        self._recheck_next = {key: changed[key] for key in ('dealer', 'player')}
 
-        if not need_ocr['dealer'] and not need_ocr['player']:
+        need_balance = bool(force or changed['balance'] or ui_periodic or self._last_money['balance']['amount'] is None)
+        need_actions = bool(force or changed['actions'] or ui_periodic or not self._last_buttons)
+        need_betting = bool(force or changed['betting'] or ui_periodic or not self._last_chips)
+
+        if not any(need_cards.values()) and not need_balance and not need_actions and not need_betting:
             return {
                 'changed': False,
                 'dealer': list(self._last_results['dealer']),
@@ -1121,16 +1809,21 @@ class BlackjackVisionDetector:
                 'player_hands': [list(h) for h in self._last_results['player_hands']],
                 'active_hand_idx': self._last_active_hand,
                 'conf': self._last_conf,
+                'buttons': dict(self._last_buttons),
+                'chips': dict(self._last_chips),
+                'money': {k: dict(v) for k, v in self._last_money.items()},
+                'phase': self._last_phase,
+                'zone_boxes': boxes,
             }
 
         confs: list[float] = []
-        if need_ocr['dealer']:
+        if need_cards['dealer']:
             d_ranks, d_conf = self.detect_ranks(crops['dealer'], min_cards=1)
             self._last_results['dealer'] = d_ranks
             if d_conf > 0:
                 confs.append(d_conf)
 
-        if need_ocr['player']:
+        if need_cards['player']:
             p_hands, active_idx, p_conf = self.detect_hands(crops['player'], min_cards=2)
             self._last_results['player_hands'] = p_hands
             self._last_active_hand = active_idx
@@ -1145,6 +1838,42 @@ class BlackjackVisionDetector:
         if confs:
             self._last_conf = sum(confs) / len(confs)
 
+        if need_balance:
+            bal = self.detect_balance(crops['balance'], offset=(boxes['balance'][0], boxes['balance'][1]))
+            self._last_money['balance'] = bal
+
+        merged_buttons = dict(self._last_buttons)
+        if need_actions:
+            act_btns, act_money = self.detect_action_panel(
+                crops['actions'],
+                offset=(boxes['actions'][0], boxes['actions'][1]),
+            )
+            for k in ('deal', 'hit', 'stand', 'double', 'split', 'new_round', 'insurance_no', 'insurance_yes'):
+                merged_buttons.pop(k, None)
+            merged_buttons.update(act_btns)
+            self._last_money['current_bet'] = act_money['current_bet']
+            self._last_money['gain'] = act_money['gain']
+
+        if need_betting:
+            bet_btns, chips = self.detect_betting_zone(
+                crops['betting'],
+                offset=(boxes['betting'][0], boxes['betting'][1]),
+            )
+            for k in ('bet_spot', 'undo', 'clear'):
+                merged_buttons.pop(k, None)
+            merged_buttons.update(bet_btns)
+            if chips or not self._last_chips:
+                self._last_chips = chips
+
+        self._last_buttons = merged_buttons
+        self._last_phase = self._infer_phase(
+            self._last_buttons,
+            self._last_results['dealer'],
+            self._last_results['player_hands'],
+        )
+        if need_balance or need_actions or need_betting:
+            self._last_ui_refresh_ts = now
+
         return {
             'changed': True,
             'dealer': list(self._last_results['dealer']),
@@ -1152,6 +1881,11 @@ class BlackjackVisionDetector:
             'player_hands': [list(h) for h in self._last_results['player_hands']],
             'active_hand_idx': self._last_active_hand,
             'conf': self._last_conf,
+            'buttons': dict(self._last_buttons),
+            'chips': dict(self._last_chips),
+            'money': {k: dict(v) for k, v in self._last_money.items()},
+            'phase': self._last_phase,
+            'zone_boxes': boxes,
         }
 
 
@@ -1163,8 +1897,8 @@ POKER_DEFAULT_FRACS = {
     'player': (0.24, 0.62, 0.70, 0.98),
     'board': (0.24, 0.32, 0.80, 0.60),
     'opponents': (0.24, 0.02, 0.96, 0.45),
-    'pot': (0.38, 0.22, 0.72, 0.36),
-    'actions': (0.00, 0.02, 0.25, 0.16),
+    'pot': (0.44, 0.30, 0.72, 0.44),
+    'actions': (0.06, 0.12, 0.29, 0.65),
     'player_stack': (0.30, 0.84, 0.65, 0.99),
     'opponent_stacks': (0.24, 0.04, 0.96, 0.38),
 }
@@ -1189,9 +1923,9 @@ def resolve_poker_zone_box(key: str, zones: dict, img_size: tuple[int, int]) -> 
         tw = max(1.0, float(ox1 - ox0))
         th = max(tw * 0.70, float(oy1 - oy0) * 2.5)
         x0, y0, x1, y1 = (ox0 + 0.30 * tw, oy0 + 0.16 * th, ox0 + 0.68 * tw, oy0 + 0.34 * th)
-    elif key == 'actions' and zones.get('opponents') is not None:
-        ox0, oy0, ox1, oy1 = zones['opponents']
-        x0, y0, x1, y1 = (0, max(0, oy0 - 60), max(120, ox0 - 20), oy0 + 170)
+    elif key == 'actions':
+        fracs = POKER_DEFAULT_FRACS['actions']
+        x0, y0, x1, y1 = (w * fracs[0], h * fracs[1], w * fracs[2], h * fracs[3])
     elif key == 'player_stack' and zones.get('player') is not None:
         px0, py0, px1, py1 = zones['player']
         ph = max(1.0, float(py1 - py0))
@@ -1612,6 +2346,52 @@ def _extract_card_ocr_detections(
     return detections, confs
 
 
+def _is_poker_button_enabled(
+    rgb_arr: np.ndarray,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    kind: str,
+) -> bool:
+    """Vérifie si un bouton Poker Altemarket est actif ou grisé via la luminosité locale."""
+    h, w = rgb_arr.shape[:2]
+    cx = 0.5 * (x0 + x1)
+    cy = 0.5 * (y0 + y1)
+    bw = max(1.0, x1 - x0)
+    bh = max(1.0, y1 - y0)
+    pad_x = max(16.0, 0.55 * bw)
+    pad_y = max(8.0, 0.70 * bh)
+    px0 = max(0, int(cx - pad_x))
+    px1 = min(w, int(cx + pad_x))
+    py0 = max(0, int(cy - pad_y))
+    py1 = min(h, int(cy + pad_y))
+    if px1 <= px0 or py1 <= py0:
+        return False
+    patch = rgb_arr[py0:py1, px0:px1]
+    gray = cv2.cvtColor(patch, cv2.COLOR_RGB2GRAY)
+    p95 = float(np.percentile(gray, 95))
+    max_val = int(gray.max())
+    if kind == 'fold':
+        return bool(max_val >= 140 and p95 >= 115.0)
+    return bool(max_val >= 180 and p95 >= 150.0)
+
+
+def _parse_signed_int(text: str) -> int | None:
+    """Parse un entier signé (ex: '-25', '+50', '1 200') depuis le panneau de profit."""
+    if not text:
+        return None
+    raw = str(text).strip()
+    m = re.search(r'([+\-\u2212]?)\s*(\d[\d\s.,]*)', raw)
+    if not m:
+        return None
+    sign = -1 if m.group(1) in ('-', '\u2212') else 1
+    digits = re.sub(r'\D', '', m.group(2))
+    if not digits:
+        return None
+    return sign * int(digits)
+
+
 class PokerVisionDetector:
     """Détecteur local Poker : cartes (rangs + enseignes via templates), adversaires, pot, boutons et tapis."""
 
@@ -1637,6 +2417,18 @@ class PokerVisionDetector:
         self._hand_board_len: int = 0
         self._pending_pot_drop: tuple[int, int] | None = None
         self._last_conf: float = 0.0
+        self._last_buttons: dict[str, dict] = {}
+        self._last_is_my_turn: bool = False
+        self._last_status_text: str = ''
+        self._last_money: dict = {
+            'pot': None,
+            'to_call': None,
+            'player_stack': None,
+            'opponent_stacks': [],
+            'blinds': None,
+            'session_profit': None,
+            'raise_amount': None,
+        }
 
     def reset_cache(self):
         self._prev_thumbs.clear()
@@ -1653,6 +2445,18 @@ class PokerVisionDetector:
         self._hand_board_len = 0
         self._pending_pot_drop = None
         self._last_conf = 0.0
+        self._last_buttons = {}
+        self._last_is_my_turn = False
+        self._last_status_text = ''
+        self._last_money = {
+            'pot': None,
+            'to_call': None,
+            'player_stack': None,
+            'opponent_stacks': [],
+            'blinds': None,
+            'session_profit': None,
+            'raise_amount': None,
+        }
 
     def has_changed(self, pil_img: Image.Image, key: str, sensitive: bool = False) -> bool:
         return _has_zone_changed(self._prev_thumbs, pil_img, key, sensitive=sensitive)
@@ -1789,7 +2593,205 @@ class PokerVisionDetector:
     def detect_pot(self, pil_img: Image.Image) -> int | None:
         return parse_pot_text(self._run_ui_ocr(pil_img), conf_threshold=self.ocr_conf_threshold)
 
+    def detect_action_panel_full(self, pil_img: Image.Image, offset: tuple[int, int] = (0, 0)) -> dict:
+        """Localise tous les boutons, préréglages de mise, statut de tour, blindes et profit."""
+        empty = {
+            'buttons': {},
+            'is_my_turn': False,
+            'can_check': None,
+            'to_call': None,
+            'status_text': '',
+            'status_pot': None,
+            'blinds': None,
+            'session_profit': None,
+            'raise_amount': None,
+        }
+        if pil_img.width < 10 or pil_img.height < 10:
+            return empty
+
+        arr = np.asarray(pil_img.convert('RGB'), dtype=np.uint8)
+        h, w = arr.shape[:2]
+        ox, oy = int(offset[0]), int(offset[1])
+        scale = 2.5 if w < 320 else (2.0 if w < 500 else (1.2 if w < 750 else 1.0))
+        items = BlackjackVisionDetector._run_scaled_ocr(arr, scale, self.ocr_conf_threshold)
+        if not items:
+            return empty
+
+        def _find_below_amount(b: dict) -> int | None:
+            amt = parse_chip_amount(b['raw'])
+            if amt is not None:
+                return amt
+            for nb in items:
+                if nb is b:
+                    continue
+                if abs(nb['cx'] - b['cx']) <= max(25.0, 0.9 * b['bw']) and 0.0 < (nb['cy'] - b['cy']) <= max(26.0, 2.2 * b['bh']):
+                    amt_nb = parse_chip_amount(nb['raw'])
+                    if amt_nb is not None:
+                        return amt_nb
+            return None
+
+        status_item = None
+        status_is_my_turn = False
+        status_folded_or_waiting = False
+        status_pot = None
+        status_can_check = False
+        blinds_label = None
+        profit_label = None
+
+        for it in items:
+            norm = it['norm']
+            raw = it['raw']
+            if 'avous' in norm or 'vousetescouche' in norm or 'attendez' in norm or 'coucheattendez' in norm:
+                status_item = it
+                if 'vousetescouche' in norm or 'attendez' in norm or 'coucheattendez' in norm:
+                    status_folded_or_waiting = True
+                elif 'avous' in norm:
+                    status_is_my_turn = True
+                if 'parolepossible' in norm:
+                    status_can_check = True
+                m_pot = re.search(r'pot\s*[:.]?\s*(\d+)', raw, re.IGNORECASE)
+                if m_pot:
+                    status_pot = int(m_pot.group(1))
+            elif any(k in norm for k in ('blind', 'bind', 'biod')) and blinds_label is None:
+                blinds_label = it
+            elif any(k in norm for k in ('profit', 'proft')) and profit_label is None:
+                profit_label = it
+
+        status_y = status_item['y0'] if status_item is not None else (h * 0.55)
+        buttons: dict[str, dict] = {}
+        preset_y1s: list[float] = []
+
+        for it in items:
+            norm = it['norm']
+            raw = it['raw']
+            if 'quitter' in norm:
+                continue
+
+            kind = None
+            amt = None
+            if it['y0'] < status_y:
+                if any(k in norm for k in ('coucher', 'couch', 'fold')) and len(norm) <= 14 and 'vous' not in norm:
+                    kind = 'fold'
+                elif any(k in norm for k in ('parole', 'parol', 'check', 'chek')) and len(norm) <= 10:
+                    kind = 'check'
+                elif any(k in norm for k in ('suivre', 'suivr', 'call')) and len(norm) <= 18:
+                    kind = 'call'
+                    amt = _find_below_amount(it)
+                elif any(k in norm for k in ('tapis', 'allin', 'all-in')) and len(norm) <= 18 and it['y0'] < h * 0.45:
+                    kind = 'all_in_call'
+                    amt = _find_below_amount(it)
+                elif any(k in norm for k in ('relancer', 'relanc', 'miser', 'raise', 'bet')) and 'main' not in norm and len(norm) <= 18:
+                    kind = 'raise'
+                    amt = _find_below_amount(it)
+                elif norm in ('min', 'miin', 'mln'):
+                    kind = 'size_min'
+                    preset_y1s.append(it['y1'])
+                elif '12pot' in norm or '1/2' in raw:
+                    kind = 'size_half'
+                    preset_y1s.append(it['y1'])
+                elif norm == 'pot' and it['cy'] < h * 0.50:
+                    kind = 'size_pot'
+                    preset_y1s.append(it['y1'])
+                elif norm == 'max':
+                    kind = 'size_max'
+                    preset_y1s.append(it['y1'])
+
+            if kind is None and any(k in norm for k in ('rejouer', 'nouvellepartie')):
+                kind = 'replay'
+
+            if kind is None:
+                continue
+
+            enabled = _is_poker_button_enabled(arr, it['x0'], it['y0'], it['x1'], it['y1'], kind)
+            bbox = (ox + int(round(it['x0'])), oy + int(round(it['y0'])),
+                    ox + int(round(it['x1'])), oy + int(round(it['y1'])))
+            cand = {
+                'label': raw,
+                'bbox': bbox,
+                'center': ((bbox[0] + bbox[2]) // 2, (bbox[1] + bbox[3]) // 2),
+                'enabled': enabled,
+                'conf': it['conf'],
+                'amount': amt,
+            }
+            if kind not in buttons or cand['conf'] > buttons[kind]['conf']:
+                buttons[kind] = cand
+
+        # Champ montant de relance à droite du slider
+        raise_input = None
+        min_input_y = max(preset_y1s) if preset_y1s else (h * 0.22)
+        for it in items:
+            if min_input_y - 2.0 <= it['y0'] < status_y and it['cx'] >= w * 0.50:
+                val = parse_chip_amount(it['raw'])
+                if val is not None:
+                    raise_input = val
+                    break
+        if raise_input is None and 'raise' in buttons:
+            raise_input = buttons['raise'].get('amount')
+
+        # Blindes (ex: '15/30')
+        blinds = None
+        if blinds_label is not None:
+            for it in items:
+                if it is blinds_label:
+                    continue
+                if (
+                    abs(it['cx'] - blinds_label['cx']) <= max(40.0, 1.5 * blinds_label['bw'])
+                    and 0.0 < (it['cy'] - blinds_label['cy']) <= max(35.0, 3.0 * blinds_label['bh'])
+                ):
+                    m_bl = re.search(r'(\d+)\s*/\s*(\d+)', it['raw'])
+                    if m_bl:
+                        blinds = f"{m_bl.group(1)}/{m_bl.group(2)}"
+                        break
+
+        # Profit de la session (ex: -25)
+        session_profit = None
+        if profit_label is not None:
+            for it in items:
+                if it is profit_label:
+                    continue
+                if (
+                    it['x1'] >= profit_label['x0'] - 15.0
+                    and it['x0'] <= profit_label['x1'] + 35.0
+                    and 0.0 < (it['cy'] - profit_label['cy']) <= max(35.0, 3.0 * profit_label['bh'])
+                ):
+                    val = _parse_signed_int(it['raw'])
+                    if val is not None:
+                        session_profit = val
+                        break
+
+        if status_folded_or_waiting:
+            is_my_turn = False
+        else:
+            is_my_turn = bool(
+                status_is_my_turn
+                or any(buttons.get(k, {}).get('enabled') for k in ('check', 'call', 'all_in_call', 'raise'))
+            )
+
+        if 'call' in buttons:
+            can_check, to_call = False, buttons['call'].get('amount')
+        elif 'all_in_call' in buttons:
+            can_check, to_call = False, buttons['all_in_call'].get('amount')
+        elif 'check' in buttons or status_can_check:
+            can_check, to_call = True, 0
+        else:
+            can_check, to_call = None, None
+
+        return {
+            'buttons': buttons,
+            'is_my_turn': is_my_turn,
+            'can_check': can_check,
+            'to_call': to_call,
+            'status_text': status_item['raw'] if status_item else '',
+            'status_pot': status_pot,
+            'blinds': blinds,
+            'session_profit': session_profit,
+            'raise_amount': raise_input,
+        }
+
     def detect_action_state(self, pil_img: Image.Image) -> tuple[bool | None, int | None]:
+        panel = self.detect_action_panel_full(pil_img)
+        if panel['can_check'] is not None:
+            return panel['can_check'], panel['to_call']
         return parse_action_state(self._run_ui_ocr(pil_img), conf_threshold=self.ocr_conf_threshold)
 
     def detect_player_stack_from_crop(self, pil_img: Image.Image, mask_white_cards: bool = False) -> int | None:
@@ -1827,6 +2829,29 @@ class PokerVisionDetector:
             ly1 = min(h, ey1 - oy0)
             if lx1 > lx0 and ly1 > ly0:
                 arr[ly0:ly1, lx0:lx1] = 0
+
+        if w > 400:
+            # Découpe gauche/droite pour préserver la lisibilité des petits tapis sans downscale RapidOCR
+            mid = w // 2
+            stacks: list[int] = []
+            for sub_arr in (arr[:, :mid], arr[:, mid:]):
+                sh, sw = sub_arr.shape[:2]
+                if sw < 10 or sh < 10:
+                    continue
+                scale = min(2.0, 620.0 / max(sh, sw))
+                ocr_res = []
+                if scale > 1.05:
+                    up = cv2.resize(
+                        sub_arr,
+                        (max(1, int(round(sw * scale))), max(1, int(round(sh * scale)))),
+                        interpolation=cv2.INTER_CUBIC,
+                    )
+                    ocr_res, _ = get_shared_ocr()(up)
+                else:
+                    ocr_res, _ = get_shared_ocr()(sub_arr)
+                stacks.extend(parse_opponent_stacks(ocr_res or [], conf_threshold=self.ocr_conf_threshold))
+            return stacks
+
         return parse_opponent_stacks(
             self._run_ui_ocr(Image.fromarray(arr)),
             conf_threshold=self.ocr_conf_threshold,
@@ -1843,7 +2868,9 @@ class PokerVisionDetector:
             for key in POKER_DEFAULT_FRACS
         }
         now = time.monotonic()
-        ui_periodic = bool(self._last_cards['player'] and (now - self._last_ui_refresh_ts) >= 0.50)
+        ui_periodic = bool(
+            (now - self._last_ui_refresh_ts) >= (0.50 if self._last_cards['player'] else 0.70)
+        )
 
         if not force and not any(changed.values()) and not ui_periodic:
             return {
@@ -1863,6 +2890,11 @@ class PokerVisionDetector:
                     'player': [r for r, _ in self._last_cards['player']],
                     'board': [r for r, _ in self._last_cards['board']],
                 },
+                'buttons': dict(self._last_buttons),
+                'is_my_turn': self._last_is_my_turn,
+                'status_text': self._last_status_text,
+                'money': dict(self._last_money),
+                'zone_boxes': boxes,
             }
 
         confs: list[float] = []
@@ -1875,8 +2907,23 @@ class PokerVisionDetector:
 
         if force or changed['opponents']:
             self._last_opponents = detect_active_opponents(crops['opponents'])
-        if force or changed['actions']:
-            self._last_can_check, self._last_to_call = self.detect_action_state(crops['actions'])
+
+        status_pot = None
+        if force or changed['actions'] or ui_periodic or not self._last_buttons:
+            panel = self.detect_action_panel_full(
+                crops['actions'],
+                offset=(boxes['actions'][0], boxes['actions'][1]),
+            )
+            self._last_buttons = panel['buttons']
+            self._last_is_my_turn = panel['is_my_turn']
+            self._last_status_text = panel['status_text']
+            self._last_can_check = panel['can_check']
+            self._last_to_call = panel['to_call']
+            status_pot = panel['status_pot']
+            self._last_money['to_call'] = panel['to_call']
+            self._last_money['blinds'] = panel['blinds']
+            self._last_money['session_profit'] = panel['session_profit']
+            self._last_money['raise_amount'] = panel['raise_amount']
 
         # Tapis joueur (zone dédiée si calibrée, sinon bas de la zone joueur hors cartes blanches)
         if zones.get('player_stack') is not None:
@@ -1886,7 +2933,6 @@ class PokerVisionDetector:
             self._last_player_stack = self.detect_player_stack_from_crop(crops['player'], mask_white_cards=True)
 
         # Tapis adverses (zone dédiée si calibrée, sinon zone adversaires en masquant pot et board)
-        # Throttling à 0.6s hors changement de cartes pour éviter l'OCR répété sur animations
         cards_changed = force or changed['player'] or changed['board']
         if zones.get('opponent_stacks') is not None:
             if force or (changed['opponent_stacks'] and (cards_changed or (now - self._last_opp_stacks_ts) >= 0.60)):
@@ -1906,6 +2952,8 @@ class PokerVisionDetector:
 
         if force or changed['pot'] or changed['actions'] or changed['player'] or changed['board'] or changed['player_stack'] or ui_periodic:
             raw_pot = self.detect_pot(crops['pot'])
+            if (raw_pot is None or raw_pot < 10) and status_pot is not None and status_pot >= 10:
+                raw_pot = status_pot
             self._last_pot = self._sanitize_pot(
                 raw_pot,
                 self._last_cards['player'],
@@ -1913,6 +2961,10 @@ class PokerVisionDetector:
                 self._last_player_stack,
                 self._last_opponent_stacks,
             )
+
+        self._last_money['pot'] = self._last_pot
+        self._last_money['player_stack'] = self._last_player_stack
+        self._last_money['opponent_stacks'] = list(self._last_opponent_stacks)
 
         if force or ui_periodic or changed['pot'] or changed['actions'] or changed['player_stack']:
             self._last_ui_refresh_ts = now
@@ -1937,6 +2989,11 @@ class PokerVisionDetector:
                 'player': [r for r, _ in self._last_cards['player']],
                 'board': [r for r, _ in self._last_cards['board']],
             },
+            'buttons': dict(self._last_buttons),
+            'is_my_turn': self._last_is_my_turn,
+            'status_text': self._last_status_text,
+            'money': dict(self._last_money),
+            'zone_boxes': boxes,
         }
 
 

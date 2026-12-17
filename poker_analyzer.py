@@ -12,6 +12,7 @@ import threading
 import time
 import tkinter as tk
 
+from blackjack_automation import is_escape_pressed
 from overlay_base import (
     OverlayApp,
     append_log,
@@ -20,7 +21,9 @@ from overlay_base import (
     load_zones_from_file,
     save_zones_to_file,
 )
+from poker_automation import PokerAutomator
 from poker_engine import (
+    PokerSessionStats,
     _normalize_visible_cards,
     analyze_stacks,
     evaluate_best_hand,
@@ -41,6 +44,25 @@ BASE_ZONE_SPECS = {
     'player_stack': ('Tapis Joueur', '#a855f7', POKER_DEFAULT_FRACS['player_stack']),
     'opponent_stacks': ('Tapis Adv.', '#f97316', POKER_DEFAULT_FRACS['opponent_stacks']),
 }
+
+_POKER_BTN_LABELS = {
+    'fold': 'Coucher',
+    'check': 'Parole',
+    'call': 'Suivre',
+    'all_in_call': 'Tapis',
+    'raise': 'Relancer',
+    'size_min': 'Min',
+    'size_half': '1/2',
+    'size_pot': 'Pot',
+    'size_max': 'Max',
+}
+
+
+def log_automation(log_file: str, action_desc: str, ok: bool, msg: str) -> None:
+    """Journalise chaque clic Poker automatisé dans detections.log."""
+    status = "OK" if ok else "ERR"
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} | PK_AUTO | {action_desc} | {status} | {msg}\n"
+    append_log(log_file, line)
 
 
 def log_detection(
@@ -100,10 +122,14 @@ class PokerPopupApp(OverlayApp):
         self._n_sims = int(pk_cfg.get('n_sims', 2500))
         self._strategy_cfg = {
             'risk_profile': pk_cfg.get('risk_profile', 'prudent'),
-            'allow_all_in': pk_cfg.get('allow_all_in', True),
+            'allow_all_in': bool(pk_cfg.get('allow_all_in', False)),
             'all_in_min_equity': pk_cfg.get('all_in_min_equity', 88.0),
             'all_in_max_spr': pk_cfg.get('all_in_max_spr', 1.8),
         }
+        self._default_auto_play = bool(pk_cfg.get('auto_play', False))
+        self._click_delay_ms = max(40, int(pk_cfg.get('click_delay_ms', 150)))
+        self._preset_delay_ms = max(40, int(pk_cfg.get('preset_delay_ms', 180)))
+        self._action_cooldown_ms = max(300, int(pk_cfg.get('action_cooldown_ms', 1200)))
 
         action_colors = {
             'ALL-IN': colors.get('all_in', '#9333ea'),
@@ -139,6 +165,19 @@ class PokerPopupApp(OverlayApp):
             suit_match_threshold=suit_thr,
         )
         self.zones = load_zones_from_file(self._zones_file, list(BASE_ZONE_SPECS.keys()))
+        self.automator = PokerAutomator(
+            click_delay_ms=self._click_delay_ms,
+            preset_delay_ms=self._preset_delay_ms,
+        )
+        self.session_stats = PokerSessionStats()
+
+        self._auto_play = self._default_auto_play
+        self._click_busy = False
+        self._abort_event = threading.Event()
+        self._last_ui_res: dict = {}
+        self._last_decision: dict | None = None
+        self._last_acted_key = None
+        self._last_click_ts: float = 0.0
 
         self._pending_state = None
         self._pending_count = 0
@@ -233,6 +272,92 @@ class PokerPopupApp(OverlayApp):
         )
         self.info_label.pack(fill=tk.X)
 
+        self.ui_buttons_label = tk.Label(
+            self.box,
+            text="En attente | Boutons: --",
+            font=('Segoe UI', 8),
+            fg='#cbd5e1',
+            bg=bg,
+            padx=8,
+            pady=1,
+        )
+        self.ui_buttons_label.pack(fill=tk.X)
+
+        self.ctrl_frame = tk.Frame(self.box, bg=bg)
+        self.ctrl_frame.pack(fill=tk.X, padx=8, pady=(2, 2))
+
+        self.auto_btn = tk.Button(
+            self.ctrl_frame,
+            text="Auto: ON (ESC)" if self._auto_play else "Auto: OFF",
+            command=self._toggle_auto_play,
+            font=('Segoe UI', 8, 'bold'),
+            fg='white',
+            bg='#15803d' if self._auto_play else '#475569',
+            activebackground='#166534' if self._auto_play else '#334155',
+            activeforeground='white',
+            bd=0,
+            padx=8,
+            pady=3,
+            cursor='hand2',
+        )
+        self.auto_btn.pack(side=tk.LEFT, padx=(0, 6))
+
+        self.click_btn = tk.Button(
+            self.ctrl_frame,
+            text="Cliquer",
+            command=self._manual_click_action,
+            font=('Segoe UI', 8, 'bold'),
+            fg='white',
+            bg='#7c3aed',
+            activebackground='#6d28d9',
+            activeforeground='white',
+            bd=0,
+            padx=8,
+            pady=3,
+            cursor='hand2',
+        )
+        self.click_btn.pack(side=tk.LEFT)
+
+        self.auto_status_label = tk.Label(
+            self.box,
+            text="Prêt — mode prudent sans all-in (ESC = STOP)",
+            font=('Segoe UI', 8, 'italic'),
+            fg='#94a3b8',
+            bg=bg,
+            padx=8,
+            pady=1,
+        )
+        self.auto_status_label.pack(fill=tk.X)
+
+        self.session_frame = tk.Frame(self.box, bg=bg)
+        self.session_frame.pack(fill=tk.X, padx=8, pady=(0, 3))
+
+        self.session_label = tk.Label(
+            self.session_frame,
+            text="Session: 0M | Profit: -- | F:0 C:0 R:0",
+            font=('Segoe UI', 8, 'bold'),
+            fg='#93c5fd',
+            bg=bg,
+            anchor=tk.W,
+        )
+        self.session_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        self.reset_stats_btn = tk.Button(
+            self.session_frame,
+            text="\u21ba",
+            command=self._reset_session_stats,
+            font=('Segoe UI', 8, 'bold'),
+            fg='#cbd5e1',
+            bg='#334155',
+            activebackground='#475569',
+            activeforeground='white',
+            bd=0,
+            padx=5,
+            pady=0,
+            cursor='hand2',
+        )
+        self.reset_stats_btn.pack(side=tk.RIGHT)
+
     def _all_drag_widgets(self) -> list:
         return super()._all_drag_widgets() + [
             self.sizing_label,
@@ -243,6 +368,11 @@ class PokerPopupApp(OverlayApp):
             self.opp_title_label,
             self.stacks_label,
             self.info_label,
+            self.ui_buttons_label,
+            self.ctrl_frame,
+            self.auto_status_label,
+            self.session_frame,
+            self.session_label,
         ]
 
     def _set_action_display(
@@ -285,6 +415,14 @@ class PokerPopupApp(OverlayApp):
         )
         self.stacks_label.config(bg=bg)
         self.info_label.config(bg=bg, fg='#e2e8f0' if color_key is not None else '#94a3b8')
+        for w in (
+            self.ui_buttons_label,
+            self.ctrl_frame,
+            self.auto_status_label,
+            self.session_frame,
+            self.session_label,
+        ):
+            w.config(bg=bg)
         for btn in (self.pause_btn, self.cal_btn, self.close_btn):
             btn.config(bg=bg, activebackground=bg)
 
@@ -294,6 +432,152 @@ class PokerPopupApp(OverlayApp):
         self._last_applied_state = None
         self._confirmed_cards = None
         self._empty_count = 0
+        self._last_decision = None
+        self._last_acted_key = None
+
+    def _set_auto_play(self, enabled: bool, status_msg: str | None = None):
+        self._auto_play = bool(enabled)
+        if not self._auto_play:
+            self._abort_event.set()
+        else:
+            self._abort_event.clear()
+            self._last_acted_key = None
+        if self.root.winfo_exists():
+            self.auto_btn.config(
+                text="Auto: ON (ESC)" if self._auto_play else "Auto: OFF",
+                bg='#15803d' if self._auto_play else '#475569',
+                activebackground='#166534' if self._auto_play else '#334155',
+            )
+            if status_msg is not None:
+                fg = '#fca5a5' if ('Arrêt' in status_msg or 'ESC' in status_msg) else '#cbd5e1'
+                self.auto_status_label.config(text=status_msg, fg=fg)
+
+    def _toggle_auto_play(self):
+        new_state = not self._auto_play
+        msg = "Mode Auto activé (prudent, ESC = STOP)" if new_state else "Mode Auto désactivé"
+        self._set_auto_play(new_state, status_msg=msg)
+
+    def _reset_session_stats(self):
+        self.session_stats.reset()
+        if self.root.winfo_exists():
+            self.session_label.config(text=self.session_stats.format_summary())
+
+    def _set_running(self, running: bool):
+        if not running:
+            self._abort_event.set()
+        else:
+            self._abort_event.clear()
+        super()._set_running(running)
+
+    def _open_calibration(self):
+        self._abort_event.set()
+        if self._auto_play:
+            self._set_auto_play(False, "Auto stoppé (calibration)")
+        super()._open_calibration()
+
+    def _on_close(self):
+        self._abort_event.set()
+        super()._on_close()
+
+    def _get_own_window_rects(self) -> list[tuple[int, int, int, int]]:
+        rects: list[tuple[int, int, int, int]] = []
+        for win in (self.root, self.calibration_window):
+            try:
+                if win is not None and win.winfo_exists() and win.winfo_viewable():
+                    x0 = int(win.winfo_rootx())
+                    y0 = int(win.winfo_rooty())
+                    rects.append((x0, y0, x0 + int(win.winfo_width()), y0 + int(win.winfo_height())))
+            except tk.TclError:
+                pass
+        return rects
+
+    def _drain_result_queue(self):
+        if self._auto_play and is_escape_pressed():
+            self._set_auto_play(False, "Arrêt d'urgence (ESC)")
+        super()._drain_result_queue()
+
+    def _run_click_async(self, fn, action_desc: str, executed_action: str | None = None):
+        if self._click_busy:
+            return
+        self._click_busy = True
+        self._abort_event.clear()
+        if self.root.winfo_exists():
+            self.auto_status_label.config(text=f"Action : {action_desc}...", fg='#fef08a')
+
+        def _worker():
+            ok = False
+            msg = ""
+            try:
+                ok, msg = fn()
+            except Exception as exc:
+                ok, msg = False, f"Erreur : {exc}"
+            self._result_queue.put(('click_done', (ok, msg, action_desc, executed_action)))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _manual_click_action(self):
+        res = self._last_ui_res
+        dec = self._last_decision
+        if not res or not dec or not dec.get('action'):
+            self.auto_status_label.config(text="Aucune décision active", fg='#fca5a5')
+            return
+        if not res.get('is_my_turn'):
+            self.auto_status_label.config(text="Ce n'est pas votre tour", fg='#fca5a5')
+            return
+        buttons = res.get('buttons', {})
+        excluded = self._get_own_window_rects()
+        act = dec['action']
+        allow_all_in = bool(self._strategy_cfg.get('allow_all_in', False))
+        self._run_click_async(
+            lambda: self.automator.execute_action(
+                action=act,
+                buttons=buttons,
+                pot=res.get('pot'),
+                player_stack=res.get('player_stack'),
+                to_call=res.get('to_call'),
+                allow_all_in=allow_all_in,
+                recommended_preset=dec.get('recommended_preset'),
+                excluded_rects=excluded,
+                abort_event=self._abort_event,
+            ),
+            f"Clic {act}",
+            executed_action=act,
+        )
+
+    def _maybe_run_auto_play(self, expected_state, dec: dict | None):
+        if not self._auto_play or self._click_busy or not self._auto_running:
+            return
+        if is_escape_pressed():
+            self._set_auto_play(False, "Arrêt d'urgence (ESC)")
+            return
+        if (time.monotonic() - self._last_click_ts) * 1000.0 < self._action_cooldown_ms:
+            return
+        res = self._last_ui_res
+        if not res or not res.get('is_my_turn') or not dec or not dec.get('action'):
+            return
+        if expected_state is None or expected_state == self._last_acted_key:
+            return
+
+        self._last_acted_key = expected_state
+        buttons = res.get('buttons', {})
+        excluded = self._get_own_window_rects()
+        act = dec['action']
+        allow_all_in = bool(self._strategy_cfg.get('allow_all_in', False))
+        self._run_click_async(
+            lambda: self.automator.execute_action(
+                action=act,
+                buttons=buttons,
+                pot=res.get('pot'),
+                player_stack=res.get('player_stack'),
+                to_call=res.get('to_call'),
+                allow_all_in=allow_all_in,
+                recommended_preset=dec.get('recommended_preset'),
+                excluded_rects=excluded,
+                abort_event=self._abort_event,
+            ),
+            f"Auto {act}",
+            executed_action=act,
+        )
 
     def _get_safe_num_opponents(self) -> int:
         try:
@@ -338,11 +622,30 @@ class PokerPopupApp(OverlayApp):
 
     def _handle_extra_result(self, kind: str, payload):
         if kind == 'analysis':
-            expected_state, action_text, wr, hand_desc, color_key, sizing_override, effective_wr = payload
+            expected_state, action_text, wr, hand_desc, color_key, sizing_override, effective_wr, dec = payload
             if expected_state is None or self._last_applied_state == expected_state:
+                self._last_decision = dec
                 self._set_action_display(
                     action_text, wr, hand_desc, color_key, sizing_override, effective_wr=effective_wr
                 )
+                self._maybe_run_auto_play(expected_state, dec)
+        elif kind == 'click_done':
+            ok, msg, action_desc, executed_action = payload
+            self._click_busy = False
+            self._last_click_ts = time.monotonic()
+            if ok and executed_action:
+                self.session_stats.record_action(executed_action)
+                if self.root.winfo_exists():
+                    self.session_label.config(text=self.session_stats.format_summary())
+            log_automation(self._log_file, action_desc, ok, msg)
+            if self.detector is not None:
+                self.detector.reset_cache()
+            if self.root.winfo_exists():
+                if not ok and ('Arrêt' in msg or 'ESC' in msg):
+                    self._set_auto_play(False, msg)
+                else:
+                    fg = '#86efac' if ok else '#fca5a5'
+                    self.auto_status_label.config(text=msg, fg=fg)
 
     def _format_stacks_line(
         self,
@@ -378,6 +681,29 @@ class PokerPopupApp(OverlayApp):
         p_stack = res.get('player_stack')
         opp_stacks = list(res.get('opponent_stacks') or [])
         conf = float(res.get('conf', 0.0) or 0.0)
+        is_my_turn = bool(res.get('is_my_turn', False))
+        buttons = res.get('buttons', {})
+        money = res.get('money', {})
+        session_profit = money.get('session_profit')
+
+        self._last_ui_res = res
+        self.session_stats.update_profit(session_profit)
+        if len(player_cards) >= 2:
+            self.session_stats.record_hand(tuple(player_cards[:2]))
+        if self.root.winfo_exists():
+            self.session_label.config(text=self.session_stats.format_summary())
+            turn_s = "\u25b6 À vous" if is_my_turn else "En attente"
+            btn_parts = []
+            for k in ('fold', 'check', 'call', 'all_in_call', 'raise'):
+                if k in buttons:
+                    mark = "\u2713" if buttons[k].get('enabled') else "\u2717"
+                    amt = buttons[k].get('amount')
+                    lbl = _POKER_BTN_LABELS.get(k, k)
+                    if amt is not None:
+                        lbl = f"{lbl} {amt}"
+                    btn_parts.append(f"{lbl} {mark}")
+            btn_str = " · ".join(btn_parts) if btn_parts else "--"
+            self.ui_buttons_label.config(text=f"{turn_s} | {btn_str}")
 
         if self.auto_opponents.get() and detected_opp >= 1:
             clamped = max(1, min(8, detected_opp))
@@ -398,9 +724,11 @@ class PokerPopupApp(OverlayApp):
             return
 
         self._empty_count = 0
+        if not player_cards:
+            self._last_decision = None
         state = (
             tuple(player_cards), tuple(board_cards), num_opp, can_check, pot, to_call,
-            p_stack, tuple(opp_stacks),
+            p_stack, tuple(opp_stacks), is_my_turn,
         )
         if state == self._pending_state:
             self._pending_count += 1
@@ -495,7 +823,7 @@ class PokerPopupApp(OverlayApp):
 
         # Pousser vers l'UI avant l'écriture disque du log pour un affichage instantané
         self._result_queue.put(
-            ('analysis', (expected_state, action_text, wr, hand_desc, color_key, sizing_override, effective_wr))
+            ('analysis', (expected_state, action_text, wr, hand_desc, color_key, sizing_override, effective_wr, dec))
         )
 
         if action is not None:

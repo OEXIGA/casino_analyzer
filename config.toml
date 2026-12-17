@@ -22,6 +22,16 @@ window_position = "+40+40"
 hit_soft_17 = false
 das = true
 resplit = false
+bet_percent = 0.1
+min_bet = 1
+max_bet = 0
+auto_play = false
+click_delay_ms = 140
+action_cooldown_ms = 850
+deal_delay_ms = 300
+deal_cooldown_ms = 2600
+insurance_cooldown_ms = 2200
+clear_wait_ms = 3000
 
 [poker]
 log_file = "detections.log"
@@ -31,13 +41,17 @@ window_position = "+40+40"
 num_opponents = 2
 n_sims = 2500
 # Profil de risque : "prudent", "equilibre", "agressif"
-risk_profile = "equilibre"
+risk_profile = "prudent"
 # Autoriser ou non les recommandations ALL-IN (sinon plafonné à RAISE FORT)
-allow_all_in = true
+allow_all_in = false
 # Équité minimale (%) pour un ALL-IN post-flop avec main très forte
 all_in_min_equity = 88.0
 # SPR maximal (tapis effectif / pot) pour envisager un ALL-IN short-stack / pot-committed
 all_in_max_spr = 1.8
+auto_play = false
+click_delay_ms = 150
+preset_delay_ms = 180
+action_cooldown_ms = 1200
 
 [draw_poker]
 log_file = "detections.log"
@@ -78,6 +92,12 @@ dealer_label = "Croupier"
 dealer_color = "#f5c518"
 player_label = "Joueur"
 player_color = "#0f9b0f"
+balance_label = "Solde"
+balance_color = "#22c55e"
+actions_label = "Boutons & Mise"
+actions_color = "#38bdf8"
+betting_label = "Mise & Jetons"
+betting_color = "#a855f7"
 
 [zones.poker]
 # Spécifications par défaut des zones Poker

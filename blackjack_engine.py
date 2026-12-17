@@ -6,6 +6,7 @@ Module pur sans dépendance graphique (Tkinter/PIL/OCR).
 
 from functools import lru_cache
 import random
+import time
 
 RANK_VALUES = {
     'A': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7,
@@ -267,3 +268,212 @@ def recommend_split_hands(
             'evs': evs,
         })
     return results
+
+
+def compute_bet_amount(
+    balance: int | None,
+    percent: float = 5.0,
+    current_bet: int = 0,
+    min_bet: int = 1,
+    max_bet: int | None = None,
+) -> int:
+    """Calcule la mise cible (en entiers) correspondant à `percent`% de la bankroll totale."""
+    if balance is None:
+        return 0
+    total_bankroll = max(0, int(balance)) + max(0, int(current_bet or 0))
+    min_b = max(1, int(min_bet))
+    if total_bankroll < min_b or float(percent) <= 0.0:
+        return 0
+    raw = int(round(total_bankroll * (float(percent) / 100.0)))
+    target = max(min_b, raw)
+    target = min(total_bankroll, target)
+    if max_bet is not None and int(max_bet) > 0:
+        target = min(int(max_bet), target)
+    return target if target >= min_b else 0
+
+
+def decompose_bet_into_chips(
+    amount: int,
+    denominations: tuple[int, ...] | list[int] = (1, 5, 10, 25, 50, 100, 250, 500, 1000),
+) -> list[tuple[int, int]]:
+    """Décompose `amount` en une liste [(valeur_jeton, nb_clics), ...] minimisant le nombre de clics."""
+    target = int(amount)
+    if target <= 0 or not denominations:
+        return []
+    denoms = sorted({int(d) for d in denominations if int(d) > 0}, reverse=True)
+    if not denoms:
+        return []
+
+    counts: dict[int, int] = {}
+    if target <= 20000:
+        inf = target + 1
+        dp = [inf] * (target + 1)
+        choice = [-1] * (target + 1)
+        dp[0] = 0
+        for d in denoms:
+            for s in range(d, target + 1):
+                if dp[s - d] + 1 < dp[s]:
+                    dp[s] = dp[s - d] + 1
+                    choice[s] = d
+        best_s = target
+        if dp[best_s] >= inf:
+            reachable = [s for s in range(target, 0, -1) if dp[s] < inf]
+            if not reachable:
+                return []
+            best_s = reachable[0]
+        cur = best_s
+        while cur > 0:
+            d = choice[cur]
+            counts[d] = counts.get(d, 0) + 1
+            cur -= d
+    else:
+        rem = target
+        for d in denoms:
+            if rem >= d:
+                cnt, rem = divmod(rem, d)
+                if cnt > 0:
+                    counts[d] = cnt
+
+    return [(d, counts[d]) for d in denoms if d in counts]
+
+
+def choose_best_available_action(
+    recommended: str | None,
+    evs: dict[str, float],
+    enabled_actions: set[str],
+) -> str | None:
+    """Retourne l'action recommandée si activée, sinon la meilleure alternative activée selon les EV."""
+    if recommended is None or recommended == 'bust':
+        return None
+    if recommended in enabled_actions:
+        return recommended
+    candidates = [act for act in evs if act in enabled_actions]
+    if not candidates:
+        return None
+    return max(candidates, key=evs.__getitem__)
+
+
+class BlackjackSessionStats:
+    """Suivi des statistiques de session Blackjack (manches, gains/pertes, P&L, ROI)."""
+
+    def __init__(self, current_bankroll: int | None = None):
+        self.start_bankroll: int | None = None
+        self.current_bankroll: int | None = None
+        self.hands: int = 0
+        self.wins: int = 0
+        self.losses: int = 0
+        self.pushes: int = 0
+        self.total_wagered: int = 0
+        self.in_round: bool = False
+        self.round_start_bankroll: int | None = None
+        self.round_bet: int = 0
+        self._pending_settle_since: float | None = None
+        self.reset(current_bankroll)
+
+    def reset(self, current_bankroll: int | None = None) -> None:
+        """Réinitialise les compteurs de session."""
+        self.start_bankroll = int(current_bankroll) if current_bankroll is not None else None
+        self.current_bankroll = self.start_bankroll
+        self.hands = 0
+        self.wins = 0
+        self.losses = 0
+        self.pushes = 0
+        self.total_wagered = 0
+        self.in_round = False
+        self.round_start_bankroll = None
+        self.round_bet = 0
+        self._pending_settle_since = None
+
+    @property
+    def net_pnl(self) -> int:
+        if self.start_bankroll is None or self.current_bankroll is None:
+            return 0
+        return self.current_bankroll - self.start_bankroll
+
+    @property
+    def win_rate(self) -> float:
+        decisive = self.wins + self.losses
+        return (100.0 * self.wins / decisive) if decisive > 0 else 0.0
+
+    @property
+    def roi(self) -> float:
+        return (100.0 * self.net_pnl / self.total_wagered) if self.total_wagered > 0 else 0.0
+
+    def update(
+        self,
+        phase: str,
+        balance: int | None,
+        current_bet: int | None,
+        now: float | None = None,
+        bet_ready: bool = True,
+    ) -> dict | None:
+        """Met à jour l'état de session et retourne le résumé si une manche vient de se clôturer."""
+        t = time.monotonic() if now is None else float(now)
+        bankroll = (int(balance) + max(0, int(current_bet or 0))) if balance is not None else None
+        if bankroll is not None:
+            self.current_bankroll = bankroll
+            if self.start_bankroll is None:
+                self.start_bankroll = bankroll
+
+        if phase == 'playing':
+            if not self.in_round:
+                self.in_round = True
+                self.round_start_bankroll = bankroll if bankroll is not None else self.current_bankroll
+                self.round_bet = max(0, int(current_bet or 0))
+                self._pending_settle_since = None
+            else:
+                self.round_bet = max(self.round_bet, int(current_bet or 0))
+                if self.round_start_bankroll is None and bankroll is not None:
+                    self.round_start_bankroll = bankroll
+            return None
+
+        if phase in ('betting', 'round_over') and self.in_round:
+            if not bet_ready:
+                if self._pending_settle_since is None:
+                    self._pending_settle_since = t
+                    return None
+                if (t - self._pending_settle_since) < 1.5:
+                    return None
+
+            if bankroll is None or self.round_start_bankroll is None:
+                return None
+
+            delta = bankroll - self.round_start_bankroll
+            settled_bet = self.round_bet
+            self.hands += 1
+            self.total_wagered += settled_bet
+            if delta > 0:
+                self.wins += 1
+                outcome = 'WIN'
+            elif delta < 0:
+                self.losses += 1
+                outcome = 'LOSS'
+            else:
+                self.pushes += 1
+                outcome = 'PUSH'
+
+            self.in_round = False
+            self._pending_settle_since = None
+            self.round_start_bankroll = None
+            self.round_bet = 0
+
+            return {
+                'hand': self.hands,
+                'outcome': outcome,
+                'bet': settled_bet,
+                'delta': delta,
+                'bankroll': bankroll,
+                'net_pnl': self.net_pnl,
+            }
+
+        return None
+
+    def format_summary(self) -> str:
+        """Retourne un résumé compact prêt pour l'overlay."""
+        if self.hands <= 0:
+            return f"Session: 0M | \u0394 {self.net_pnl:+d}"
+        return (
+            f"Session: {self.hands}M | "
+            f"{self.wins}G/{self.losses}P/{self.pushes}E ({self.win_rate:.0f}%) | "
+            f"\u0394 {self.net_pnl:+d}"
+        )
