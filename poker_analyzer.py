@@ -60,11 +60,99 @@ _POKER_BTN_LABELS = {
 }
 
 
-def log_automation(log_file: str, action_desc: str, ok: bool, msg: str) -> None:
+def _street_label(board_len: int) -> str:
+    """Retourne le nom lisible de la street Poker."""
+    if board_len < 3:
+        return "PREFLOP"
+    if board_len == 3:
+        return "FLOP"
+    if board_len == 4:
+        return "TURN"
+    return "RIVER"
+
+
+def _format_poker_buttons(buttons: dict | None) -> str:
+    """Formate les boutons Poker actifs sous forme compacte."""
+    if not buttons:
+        return "-"
+    short_names = {
+        'fold': 'fold',
+        'check': 'check',
+        'call': 'call',
+        'all_in_call': 'allin_call',
+        'raise': 'raise',
+        'replay': 'replay',
+        'size_min': 'min',
+        'size_half': 'half',
+        'size_pot': 'pot',
+        'size_max': 'max',
+    }
+    parts: list[str] = []
+    for key, btn in buttons.items():
+        if not isinstance(btn, dict) or not btn.get('enabled'):
+            continue
+        name = short_names.get(key, str(key))
+        amt = btn.get('amount')
+        if amt is not None:
+            parts.append(f"{name}={amt}")
+        else:
+            parts.append(name)
+    return ",".join(parts) if parts else "-"
+
+
+def log_automation(
+    log_file: str,
+    action_desc: str,
+    ok: bool,
+    msg: str,
+    duration_s: float | None = None,
+    context: str = "",
+    profit: int | None = None,
+    stale_note: str = "",
+    max_lines: int = 5000,
+) -> None:
     """Journalise chaque clic Poker automatisé dans detections.log."""
     status = "OK" if ok else "ERR"
-    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} | PK_AUTO | {action_desc} | {status} | {msg}\n"
-    append_log(log_file, line)
+    extras: list[str] = []
+    if duration_s is not None:
+        extras.append(f"dur={duration_s:.2f}s")
+    if context:
+        extras.append(f"ctx={context}")
+    if profit is not None:
+        extras.append(f"profit={profit:+d}")
+    if stale_note:
+        extras.append(stale_note)
+    extra_txt = (" | " + " | ".join(extras)) if extras else ""
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} | PK_AUTO | {action_desc} | {status}{extra_txt} | {msg}\n"
+    append_log(log_file, line, max_lines=max_lines)
+
+
+def log_game_over(
+    log_file: str,
+    game_idx: int,
+    stats: PokerSessionStats,
+    session_profit: int | None = None,
+    game_delta: int | None = None,
+    outcome: str = "END",
+    last_p_stack: int | None = None,
+    last_opp_stacks: list[int] | None = None,
+    max_lines: int = 5000,
+) -> None:
+    """Journalise la fin d'une partie Poker (Spin & Go) avec bilan et statistiques."""
+    prof_s = f"{session_profit:+d}" if session_profit is not None else "-"
+    delta_s = f"{game_delta:+d}" if game_delta is not None else "-"
+    ps_s = str(last_p_stack) if last_p_stack is not None else "-"
+    os_s = ",".join(str(s) for s in (last_opp_stacks or [])) or "-"
+    f_cnt = stats.actions_count.get('FOLD', 0)
+    c_cnt = stats.actions_count.get('CHECK', 0) + stats.actions_count.get('CALL', 0)
+    r_cnt = stats.actions_count.get('RAISE', 0) + stats.actions_count.get('RAISE FORT', 0)
+    ai_cnt = stats.actions_count.get('ALL-IN', 0)
+    line = (
+        f"{time.strftime('%Y-%m-%d %H:%M:%S')} | PK_GAME_OVER | game=#{game_idx} | "
+        f"outcome={outcome} | hands={stats.hands} | profit={prof_s} | game_delta={delta_s} | "
+        f"p_stack={ps_s} | opp_stacks={os_s} | F:{f_cnt} C:{c_cnt} R:{r_cnt} AI:{ai_cnt}\n"
+    )
+    append_log(log_file, line, max_lines=max_lines)
 
 
 def log_detection(
@@ -83,8 +171,22 @@ def log_detection(
     spr: float | None = None,
     effective_wr: float | None = None,
     prior_aggression: int = 0,
+    game_idx: int | None = None,
+    hand_idx: int | None = None,
+    is_my_turn: bool | None = None,
+    hand_desc: str = "",
+    pot_odds: float | None = None,
+    eff_stack: int | None = None,
+    bet_to_pot: float | None = None,
+    recommended_preset: str | None = None,
+    short_stack_push: bool = False,
+    flags: list[str] | None = None,
+    buttons_summary: str = "",
+    session_profit: int | None = None,
+    reason: str = "",
+    max_lines: int = 5000,
 ) -> None:
-    """Journalise chaque main stabilisée dans detections.log (max 500 lignes)."""
+    """Journalise chaque main stabilisée dans detections.log avec contexte détaillé."""
     p_str = ",".join(f"{r}{s}" for r, s in player_cards)
     b_str = ",".join(f"{r}{s}" for r, s in board_cards) or "-"
     pot_str = str(pot) if pot is not None else "-"
@@ -93,13 +195,43 @@ def log_detection(
     os_str = ",".join(str(s) for s in (opponent_stacks or [])) or "-"
     spr_str = f"{spr:.1f}" if spr is not None else "-"
     eff_part = f" | eff={effective_wr:.1f}%" if effective_wr is not None else ""
+    extras: list[str] = []
+    if game_idx is not None:
+        extras.append(f"game=#{game_idx}")
+    if hand_idx is not None:
+        extras.append(f"hand=#{hand_idx}")
+    extras.append(f"street={_street_label(len(board_cards))}")
+    if is_my_turn is not None:
+        extras.append(f"turn={'YES' if is_my_turn else 'WAIT'}")
+    if hand_desc:
+        extras.append(f"desc={hand_desc}")
+    if pot_odds is not None:
+        extras.append(f"odds={pot_odds:.1f}%")
+    if eff_stack is not None:
+        extras.append(f"eff_s={eff_stack}")
+    if bet_to_pot is not None:
+        extras.append(f"btp={bet_to_pot:.2f}")
+    if recommended_preset:
+        extras.append(f"preset={recommended_preset}")
+    if short_stack_push:
+        extras.append("push=1")
+    if flags:
+        extras.append(f"flags={','.join(flags)}")
+    if buttons_summary:
+        extras.append(f"btns={buttons_summary}")
+    if session_profit is not None:
+        extras.append(f"profit={session_profit:+d}")
+    if reason:
+        extras.append(f"note={reason}")
+    extra_part = (" | " + " | ".join(extras)) if extras else ""
     line = (
         f"{time.strftime('%Y-%m-%d %H:%M:%S')} | P={p_str} | B={b_str} | "
         f"opp={num_opponents} | pot={pot_str} | call={call_str} | "
         f"p_stack={ps_str} | opp_stacks={os_str} | spr={spr_str} | "
-        f"conf={conf:.2f} | action={action} | wr={wr:.1f}%{eff_part} | agg={prior_aggression}\n"
+        f"conf={conf:.2f} | action={action} | wr={wr:.1f}%{eff_part} | agg={prior_aggression}"
+        f"{extra_part}\n"
     )
-    append_log(log_file, line)
+    append_log(log_file, line, max_lines=max_lines)
 
 
 class PokerPopupApp(OverlayApp):
@@ -122,6 +254,7 @@ class PokerPopupApp(OverlayApp):
         colors = cfg.get('colors', {})
 
         self._log_file = os.path.join(BASE_DIR, pk_cfg.get('log_file', 'detections.log'))
+        self._log_max_lines = int(cfg.get('log_max_lines', 5000))
         self._zones_file = os.path.join(BASE_DIR, pk_cfg.get('capture_zones_file', 'poker_capture_zones.json'))
         self._n_sims = int(pk_cfg.get('n_sims', 2500))
         self._strategy_cfg = {
@@ -221,6 +354,16 @@ class PokerPopupApp(OverlayApp):
         self._last_detected_context: tuple[int | None, bool | None, int | None, int | None, list[int]] = (
             None, None, None, None, []
         )
+        self._game_idx: int = 1
+        self._game_logged_over: bool = False
+        self._game_start_profit: int | None = None
+        self._last_known_p_stack: int | None = None
+        self._last_known_opp_stacks: list[int] = []
+        self._last_click_launch_sig: tuple | None = None
+        self._active_click_is_replay: bool = False
+        self._stale_cancel_reason: str | None = None
+        self._click_not_my_turn_hits: int = 0
+        self._game_over_hits: int = 0
 
     def _save_zones(self, zones: dict) -> None:
         save_zones_to_file(self._zones_file, zones, list(BASE_ZONE_SPECS.keys()))
@@ -663,6 +806,23 @@ class PokerPopupApp(OverlayApp):
             return
         self._click_busy = True
         self._abort_event.clear()
+        res = self._last_ui_res or {}
+        p_cards = res.get('player_cards') or []
+        b_cards = res.get('board_cards') or []
+        pot = res.get('pot')
+        can_check = res.get('can_check')
+        to_call = res.get('to_call')
+        p_str = ",".join(f"{r}{s}" for r, s in p_cards[:2]) or "-"
+        b_str = ",".join(f"{r}{s}" for r, s in b_cards[:5]) or "-"
+        call_s = "check" if can_check else (str(to_call) if to_call is not None else "-")
+        street_s = _street_label(len(b_cards))
+        launch_ctx = f"G{self._game_idx}:H{self.session_stats.hands} {street_s} P={p_str} B={b_str} pot={pot if pot is not None else '-'} call={call_s}"
+        launch_sig = (tuple(p_cards[:2]), len(b_cards))
+        self._last_click_launch_sig = launch_sig
+        self._active_click_is_replay = ('Rejouer' in action_desc)
+        self._stale_cancel_reason = None
+        self._click_not_my_turn_hits = 0
+        t0 = time.monotonic()
         if self.root.winfo_exists():
             self.auto_status_label.config(text=f"Action : {action_desc}...", fg='#fef08a')
 
@@ -673,7 +833,10 @@ class PokerPopupApp(OverlayApp):
                 ok, msg = fn()
             except Exception as exc:
                 ok, msg = False, f"Erreur : {exc}"
-            self._result_queue.put(('click_done', (ok, msg, action_desc, executed_action)))
+            duration_s = time.monotonic() - t0
+            self._result_queue.put(
+                ('click_done', (ok, msg, action_desc, executed_action, duration_s, launch_ctx, launch_sig))
+            )
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -722,6 +885,13 @@ class PokerPopupApp(OverlayApp):
         )
 
     @staticmethod
+    def _action_lock_key(state):
+        """Clé de verrouillage insensible aux micro-fluctuations OCR de opp_stacks."""
+        if isinstance(state, tuple) and len(state) >= 7:
+            return (tuple(state[0][:2]), len(state[1]), state[3], state[5], state[6])
+        return state
+
+    @staticmethod
     def _has_enabled_button_for_action(action: str | None, buttons: dict) -> bool:
         """Vérifie si le bouton cible (ou repli sûr) est actuellement actif."""
         if not buttons or not action:
@@ -747,7 +917,8 @@ class PokerPopupApp(OverlayApp):
         res = self._last_ui_res
         if not res or not res.get('is_my_turn') or not dec or not dec.get('action'):
             return
-        if expected_state is None or expected_state == self._last_acted_key:
+        lock_key = self._action_lock_key(expected_state)
+        if expected_state is None or lock_key == self._last_acted_key:
             return
 
         buttons = res.get('buttons', {})
@@ -755,7 +926,7 @@ class PokerPopupApp(OverlayApp):
         if not self._has_enabled_button_for_action(act, buttons):
             return
 
-        self._last_acted_key = expected_state
+        self._last_acted_key = lock_key
         excluded = self._get_own_window_rects()
         allow_all_in = bool(self._strategy_cfg.get('allow_all_in', False))
         allow_ss_push = bool(dec.get('short_stack_push', False))
@@ -858,7 +1029,11 @@ class PokerPopupApp(OverlayApp):
                 )
                 self._maybe_run_auto_play(expected_state, dec)
         elif kind == 'click_done':
-            ok, msg, action_desc, executed_action = payload
+            if len(payload) >= 7:
+                ok, msg, action_desc, executed_action, duration_s, launch_ctx, launch_sig = payload[:7]
+            else:
+                ok, msg, action_desc, executed_action = payload
+                duration_s, launch_ctx, launch_sig = None, "", None
             self._click_busy = False
             now = time.monotonic()
             self._last_click_ts = now
@@ -868,20 +1043,47 @@ class PokerPopupApp(OverlayApp):
                 self.session_stats.record_action(executed_action)
                 if executed_action in ('RAISE', 'RAISE FORT', 'ALL-IN') and self._current_street is not None:
                     self._hand_bet_streets.add(self._current_street)
-                if self.root.winfo_exists():
-                    self.session_label.config(text=self.session_stats.format_summary())
-            log_automation(self._log_file, action_desc, ok, msg)
+            stale_reason = self._stale_cancel_reason
+            self._stale_cancel_reason = None
+            self._active_click_is_replay = False
+            self._click_not_my_turn_hits = 0
+            is_stale_abort = bool(
+                (not ok) and stale_reason and ('ESC' not in msg) and ('coin' not in msg)
+            )
+            if is_stale_abort:
+                self._abort_event.clear()
+                msg = stale_reason
+            if self.root.winfo_exists():
+                self.session_label.config(text=self.session_stats.format_summary())
+            stale_note = "STALE_ABORT" if is_stale_abort else ""
+            if not stale_note and launch_sig is not None and 'Rejouer' not in action_desc:
+                cur_res = self._last_ui_res or {}
+                cur_p = tuple((cur_res.get('player_cards') or [])[:2])
+                cur_blen = len(cur_res.get('board_cards') or [])
+                if cur_p and (cur_p, cur_blen) != launch_sig:
+                    stale_note = f"STALE({_street_label(launch_sig[1])}->{_street_label(cur_blen)})"
+            log_automation(
+                self._log_file,
+                action_desc,
+                ok,
+                msg,
+                duration_s=duration_s,
+                context=launch_ctx,
+                profit=self.session_stats.session_profit,
+                stale_note=stale_note,
+                max_lines=getattr(self, '_log_max_lines', 5000),
+            )
             if self.detector is not None:
                 self.detector.reset_cache()
-            if not ok and not ('Arrêt' in msg or 'ESC' in msg):
+            if not ok and (is_stale_abort or not ('Arrêt' in msg or 'ESC' in msg)):
                 # Libérer le verrou d'état pour reprendre dès le prochain scan sans attendre
                 self._last_acted_key = None
                 self._last_applied_state = None
             if self.root.winfo_exists():
-                if not ok and ('Arrêt' in msg or 'ESC' in msg):
+                if not ok and not is_stale_abort and ('Arrêt' in msg or 'ESC' in msg):
                     self._set_auto_play(False, msg)
                 else:
-                    fg = '#86efac' if ok else '#fca5a5'
+                    fg = '#86efac' if ok else ('#fef08a' if is_stale_abort else '#fca5a5')
                     self.auto_status_label.config(text=msg, fg=fg)
 
     def _format_stacks_line(
@@ -926,7 +1128,17 @@ class PokerPopupApp(OverlayApp):
 
         self._last_ui_res = res
         self.session_stats.update_profit(session_profit)
+        if p_stack is not None:
+            self._last_known_p_stack = int(p_stack)
+        if opp_stacks:
+            self._last_known_opp_stacks = list(opp_stacks)
         if len(player_cards) >= 2 and not game_over and 'replay' not in buttons:
+            if self._game_logged_over:
+                self._game_idx += 1
+                self._game_logged_over = False
+                self._game_start_profit = self.session_stats.session_profit
+            elif self._game_start_profit is None and self.session_stats.session_profit is not None:
+                self._game_start_profit = self.session_stats.session_profit
             self.session_stats.record_hand(tuple(player_cards[:2]))
         if len(player_cards) >= 2 and is_my_turn:
             self._last_replay_click_ts = 0.0
@@ -951,7 +1163,80 @@ class PokerPopupApp(OverlayApp):
             self.ui_buttons_label.config(text=f"{turn_s} | {btn_str}")
 
         replay_btn = buttons.get('replay')
-        if replay_btn and replay_btn.get('enabled'):
+        replay_enabled = bool(replay_btn and replay_btn.get('enabled'))
+
+        # Annulation immédiate d'un clic en cours si la situation change pendant le délai 2..5 s
+        if self._click_busy and not self._active_click_is_replay and self._stale_cancel_reason is None:
+            if game_over or replay_enabled:
+                self._stale_cancel_reason = "Clic annulé (fin de partie)"
+                self._abort_event.set()
+            elif (
+                self._last_click_launch_sig is not None
+                and len(board_cards) not in (1, 2)
+                and len(player_cards) >= 2
+            ):
+                cur_sig = (tuple(player_cards[:2]), len(board_cards))
+                if cur_sig != self._last_click_launch_sig:
+                    self._stale_cancel_reason = (
+                        f"Clic annulé ({_street_label(self._last_click_launch_sig[1])}"
+                        f"->{_street_label(len(board_cards))})"
+                    )
+                    self._abort_event.set()
+                elif not is_my_turn:
+                    self._click_not_my_turn_hits += 1
+                    if self._click_not_my_turn_hits >= 4:
+                        self._stale_cancel_reason = "Clic annulé (tour terminé)"
+                        self._abort_event.set()
+                else:
+                    self._click_not_my_turn_hits = 0
+            elif not is_my_turn:
+                self._click_not_my_turn_hits += 1
+                if self._click_not_my_turn_hits >= 4:
+                    self._stale_cancel_reason = "Clic annulé (tour terminé)"
+                    self._abort_event.set()
+            else:
+                self._click_not_my_turn_hits = 0
+
+        self._game_over_hits = (self._game_over_hits + 1) if (game_over and len(player_cards) == 0) else 0
+        if replay_enabled or self._game_over_hits >= 4:
+            if not self._game_logged_over:
+                game_delta = (
+                    (session_profit - self._game_start_profit)
+                    if (session_profit is not None and self._game_start_profit is not None)
+                    else None
+                )
+                if (game_delta is not None and game_delta > 0) or (
+                    self._last_known_p_stack is not None
+                    and self._last_known_p_stack >= 1350
+                    and (not self._last_known_opp_stacks or max(self._last_known_opp_stacks) <= 150)
+                ):
+                    outcome = "WIN"
+                elif (
+                    (game_delta is not None and game_delta < 0)
+                    or (
+                        bool(self._last_known_opp_stacks)
+                        and (max(self._last_known_opp_stacks) >= 1000 or sum(self._last_known_opp_stacks) >= 1200)
+                    )
+                    or (self._last_known_p_stack in (None, 0) and bool(self._last_known_opp_stacks))
+                ):
+                    outcome = "LOSS"
+                else:
+                    outcome = "END"
+                log_game_over(
+                    self._log_file,
+                    self._game_idx,
+                    self.session_stats,
+                    session_profit=session_profit,
+                    game_delta=game_delta,
+                    outcome=outcome,
+                    last_p_stack=self._last_known_p_stack,
+                    last_opp_stacks=self._last_known_opp_stacks,
+                    max_lines=getattr(self, '_log_max_lines', 5000),
+                )
+                self._game_logged_over = True
+                self._last_known_p_stack = None
+                self._last_known_opp_stacks = []
+        if replay_enabled:
             self._reset_detection_state()
             self._set_action_display("REJOUER", 0.0, "--", 'REJOUER')
             self._enforce_session_limits()
@@ -1134,6 +1419,8 @@ class PokerPopupApp(OverlayApp):
                         pot, to_call, can_check, p_stack, list(opp_stacks),
                         prior_aggression, preflop_raised, prev_street_checked, max_callable_pot,
                         faced_raise_on_street, hero_preflop_aggressor,
+                        is_my_turn, _format_poker_buttons(buttons),
+                        session_profit, self._game_idx, self.session_stats.hands,
                     ),
                     daemon=True,
                 ).start()
@@ -1147,9 +1434,10 @@ class PokerPopupApp(OverlayApp):
             and not self._click_busy
             and self._last_decision is not None
         ):
-            if self._last_acted_key == state and (time.monotonic() - self._last_click_ts) * 1000.0 >= 5500.0:
+            lock_key = self._action_lock_key(state)
+            if self._last_acted_key == lock_key and (time.monotonic() - self._last_click_ts) * 1000.0 >= 5500.0:
                 self._last_acted_key = None
-            if self._last_acted_key != state:
+            if self._last_acted_key != lock_key:
                 self._maybe_run_auto_play(state, self._last_decision)
 
     def _run_poker_analysis(
@@ -1170,6 +1458,11 @@ class PokerPopupApp(OverlayApp):
         max_callable_pot: int | None = None,
         faced_raise_on_street: bool = False,
         hero_preflop_aggressor: bool = False,
+        is_my_turn: bool | None = None,
+        buttons_summary: str = "",
+        session_profit: int | None = None,
+        game_idx: int | None = None,
+        hand_idx: int | None = None,
     ):
         """Simulation Monte Carlo vectorisée dans un thread."""
         dec = recommend_poker_decision(
@@ -1212,6 +1505,20 @@ class PokerPopupApp(OverlayApp):
             norm = _normalize_visible_cards(player_cards + board_cards)
             norm_player = norm[:len(player_cards)]
             norm_board = norm[len(player_cards):]
+            flags: list[str] = []
+            if preflop_raised:
+                flags.append("pf_raised")
+            if hero_preflop_aggressor:
+                flags.append("hero_pfa")
+            if prev_street_checked:
+                flags.append("prev_chk")
+            if faced_raise_on_street:
+                flags.append("faced_raise")
+            if max_callable_pot is not None:
+                flags.append(f"cap_pot={max_callable_pot}")
+            if dec.get('call_is_all_in'):
+                flags.append("call_ai")
+            s_info = dec.get('stack_info') or {}
             log_detection(
                 self._log_file,
                 norm_player,
@@ -1225,9 +1532,23 @@ class PokerPopupApp(OverlayApp):
                 can_check=can_check,
                 player_stack=player_stack,
                 opponent_stacks=opponent_stacks,
-                spr=dec['stack_info'].get('spr'),
+                spr=s_info.get('spr'),
                 effective_wr=effective_wr,
                 prior_aggression=prior_aggression,
+                game_idx=game_idx,
+                hand_idx=hand_idx,
+                is_my_turn=is_my_turn,
+                hand_desc=hand_desc or "",
+                pot_odds=dec.get('pot_odds'),
+                eff_stack=s_info.get('effective_stack'),
+                bet_to_pot=s_info.get('bet_to_pot'),
+                recommended_preset=dec.get('recommended_preset'),
+                short_stack_push=bool(dec.get('short_stack_push', False)),
+                flags=flags,
+                buttons_summary=buttons_summary,
+                session_profit=session_profit,
+                reason=dec.get('sizing_hint') or dec.get('risk_note') or "",
+                max_lines=getattr(self, '_log_max_lines', 5000),
             )
 
 

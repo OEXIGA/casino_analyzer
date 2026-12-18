@@ -59,6 +59,14 @@ _UI_BUTTON_LABELS = {
 }
 
 
+def _format_bj_buttons(buttons: dict | None) -> str:
+    """Formate les boutons Blackjack actifs sous forme compacte."""
+    if not buttons:
+        return "-"
+    active = [str(k) for k, btn in buttons.items() if isinstance(btn, dict) and btn.get('enabled')]
+    return ",".join(active) if active else "-"
+
+
 def log_detection(
     log_file: str,
     dealer: list[str],
@@ -66,14 +74,41 @@ def log_detection(
     conf: float,
     action: str,
     evs: dict[str, float],
+    hand_idx: int | None = None,
+    phase: str = "",
+    balance: int | None = None,
+    current_bet: int | None = None,
+    target_bet: int | None = None,
+    buttons_summary: str = "",
+    session_pnl: int | None = None,
+    max_lines: int = 5000,
 ) -> None:
-    """Journalise chaque main détectée et la décision dans detections.log (max 500 lignes)."""
+    """Journalise chaque main détectée et la décision dans detections.log."""
     ev_str = " ".join(f"{k}={v:+.3f}" for k, v in evs.items())
+    extras: list[str] = []
+    if hand_idx is not None:
+        extras.append(f"hand=#{hand_idx}")
+    if phase:
+        extras.append(f"phase={phase}")
+    if balance is not None:
+        extras.append(f"bal={balance}")
+    if current_bet is not None:
+        extras.append(f"bet={current_bet}")
+    if target_bet is not None:
+        extras.append(f"target={target_bet}")
+    if len(evs) >= 2:
+        sorted_evs = sorted(evs.values(), reverse=True)
+        extras.append(f"ev_gap={sorted_evs[0] - sorted_evs[1]:+.3f}")
+    if buttons_summary:
+        extras.append(f"btns={buttons_summary}")
+    if session_pnl is not None:
+        extras.append(f"session={session_pnl:+d}")
+    extra_part = (" | " + " | ".join(extras)) if extras else ""
     line = (
         f"{time.strftime('%Y-%m-%d %H:%M:%S')} | D={','.join(dealer)} | "
-        f"P={','.join(player)} | conf={conf:.2f} | action={action.upper()} | {ev_str}\n"
+        f"P={','.join(player)} | conf={conf:.2f} | action={action.upper()} | {ev_str}{extra_part}\n"
     )
-    append_log(log_file, line)
+    append_log(log_file, line, max_lines=max_lines)
 
 
 def log_split_detection(
@@ -81,35 +116,79 @@ def log_split_detection(
     dealer: list[str],
     split_results: list[dict],
     conf: float,
+    balance: int | None = None,
+    current_bet: int | None = None,
+    max_lines: int = 5000,
 ) -> None:
     """Journalise une situation de split multi-mains dans detections.log."""
     hands_str = " | ".join(
         f"M{idx + 1}={','.join(r['cards'])}:{(r['action'] or '?').upper()}"
         for idx, r in enumerate(split_results)
     )
+    extras: list[str] = []
+    if balance is not None:
+        extras.append(f"bal={balance}")
+    if current_bet is not None:
+        extras.append(f"bet={current_bet}")
+    extra_part = (" | " + " | ".join(extras)) if extras else ""
     line = (
         f"{time.strftime('%Y-%m-%d %H:%M:%S')} | D={','.join(dealer)} | "
-        f"SPLIT | {hands_str} | conf={conf:.2f}\n"
+        f"SPLIT | {hands_str} | conf={conf:.2f}{extra_part}\n"
     )
-    append_log(log_file, line)
+    append_log(log_file, line, max_lines=max_lines)
 
 
-def log_automation(log_file: str, action_desc: str, ok: bool, msg: str) -> None:
+def log_automation(
+    log_file: str,
+    action_desc: str,
+    ok: bool,
+    msg: str,
+    duration_s: float | None = None,
+    phase: str = "",
+    balance: int | None = None,
+    current_bet: int | None = None,
+    max_lines: int = 5000,
+) -> None:
     """Journalise chaque action automatisée (mise ou clic bouton)."""
     status = "OK" if ok else "ERR"
-    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} | AUTO | {action_desc} | {status} | {msg}\n"
-    append_log(log_file, line)
+    extras: list[str] = []
+    if duration_s is not None:
+        extras.append(f"dur={duration_s:.2f}s")
+    if phase:
+        extras.append(f"phase={phase}")
+    if balance is not None:
+        extras.append(f"bal={balance}")
+    if current_bet is not None:
+        extras.append(f"bet={current_bet}")
+    extra_part = (" | " + " | ".join(extras)) if extras else ""
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} | AUTO | {action_desc} | {status}{extra_part} | {msg}\n"
+    append_log(log_file, line, max_lines=max_lines)
 
 
-def log_session_round(log_file: str, settled: dict, stats: BlackjackSessionStats) -> None:
+def log_session_round(
+    log_file: str,
+    settled: dict,
+    stats: BlackjackSessionStats,
+    dealer_cards: list[str] | None = None,
+    player_cards: list[str] | None = None,
+    max_lines: int = 5000,
+) -> None:
     """Journalise le résultat d'une manche clôturée et le cumul de session."""
+    extras: list[str] = [f"wr={stats.win_rate:.1f}%", f"wagered={stats.total_wagered}"]
+    if stats.total_wagered > 0:
+        roi = (float(settled['net_pnl']) / float(stats.total_wagered)) * 100.0
+        extras.append(f"roi={roi:+.1f}%")
+    if dealer_cards:
+        extras.append(f"D={','.join(dealer_cards)}")
+    if player_cards:
+        extras.append(f"P={','.join(player_cards)}")
     line = (
         f"{time.strftime('%Y-%m-%d %H:%M:%S')} | STATS | hand=#{settled['hand']} | "
         f"result={settled['outcome']} | bet={settled['bet']} | delta={settled['delta']:+d} | "
         f"bankroll={settled['bankroll']} | session={settled['net_pnl']:+d} "
-        f"(G:{stats.wins} P:{stats.losses} E:{stats.pushes})\n"
+        f"(G:{stats.wins} P:{stats.losses} E:{stats.pushes}) | {' | '.join(extras)}\n"
     )
-    append_log(log_file, line)
+    append_log(log_file, line, max_lines=max_lines)
 
 
 class BlackjackPopupApp(OverlayApp):
@@ -121,6 +200,7 @@ class BlackjackPopupApp(OverlayApp):
         colors = cfg.get('colors', {})
 
         self._log_file = os.path.join(BASE_DIR, bj_cfg.get('log_file', 'detections.log'))
+        self._log_max_lines = int(cfg.get('log_max_lines', 5000))
         self._zones_file = os.path.join(BASE_DIR, bj_cfg.get('capture_zones_file', 'blackjack_capture_zones.json'))
         self._hit_soft_17 = bool(bj_cfg.get('hit_soft_17', False))
         self._das = bool(bj_cfg.get('das', True))
@@ -197,6 +277,9 @@ class BlackjackPopupApp(OverlayApp):
         self._bet_attempts: int = 0
         self._last_recommended_action: str | None = None
         self._last_recommended_evs: dict[str, float] = {}
+        self._last_round_dealer: list[str] = []
+        self._last_round_player: list[str] = []
+        self._last_target_bet: int | None = None
 
         self._pending_state = None
         self._pending_count = 0
@@ -640,6 +723,12 @@ class BlackjackPopupApp(OverlayApp):
             return
         self._click_busy = True
         self._abort_event.clear()
+        res = self._last_ui_res or {}
+        money = res.get('money', {})
+        phase = str(res.get('phase', '') or '')
+        bal = money.get('balance', {}).get('amount')
+        bet = money.get('current_bet', {}).get('amount')
+        t0 = time.monotonic()
         if self.root.winfo_exists():
             self.auto_status_label.config(text=f"Action : {action_desc}...", fg='#fef08a')
 
@@ -650,7 +739,8 @@ class BlackjackPopupApp(OverlayApp):
                 ok, msg = fn()
             except Exception as exc:
                 ok, msg = False, f"Erreur : {exc}"
-            self._result_queue.put(('click_done', (ok, msg, action_desc)))
+            duration_s = time.monotonic() - t0
+            self._result_queue.put(('click_done', (ok, msg, action_desc, duration_s, phase, bal, bet)))
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -671,7 +761,11 @@ class BlackjackPopupApp(OverlayApp):
     def _handle_extra_result(self, kind: str, payload):
         if kind != 'click_done':
             return
-        ok, msg, action_desc = payload
+        if len(payload) >= 7:
+            ok, msg, action_desc, duration_s, phase, bal, bet = payload[:7]
+        else:
+            ok, msg, action_desc = payload
+            duration_s, phase, bal, bet = None, "", None, None
         self._click_busy = False
         now = time.monotonic()
         self._last_click_ts = now
@@ -679,7 +773,17 @@ class BlackjackPopupApp(OverlayApp):
             self._last_deal_click_ts = now
         elif ok and 'assurance' in action_desc.lower():
             self._last_insurance_click_ts = now
-        log_automation(self._log_file, action_desc, ok, msg)
+        log_automation(
+            self._log_file,
+            action_desc,
+            ok,
+            msg,
+            duration_s=duration_s,
+            phase=phase,
+            balance=bal,
+            current_bet=bet,
+            max_lines=getattr(self, '_log_max_lines', 5000),
+        )
         if self.detector is not None:
             self.detector.reset_cache()
 
@@ -1046,7 +1150,16 @@ class BlackjackPopupApp(OverlayApp):
         if self.root.winfo_exists():
             self.session_label.config(text=self.session_stats.format_summary())
         if settled is not None:
-            log_session_round(self._log_file, settled, self.session_stats)
+            log_session_round(
+                self._log_file,
+                settled,
+                self.session_stats,
+                dealer_cards=self._last_round_dealer or None,
+                player_cards=self._last_round_player or None,
+                max_lines=getattr(self, '_log_max_lines', 5000),
+            )
+            self._last_round_dealer = []
+            self._last_round_player = []
 
         if phase in ('betting', 'round_over'):
             self._incomplete_count = 0
@@ -1061,6 +1174,7 @@ class BlackjackPopupApp(OverlayApp):
                     self._max_bet or None,
                     round_step=self._bet_round_step,
                 )
+                self._last_target_bet = target
                 disp_close = bool(
                     target > 0
                     and cur_bet
@@ -1102,7 +1216,9 @@ class BlackjackPopupApp(OverlayApp):
         if self._pending_count >= required_count and state != self._last_applied_state:
             self._last_applied_state = state
             self._last_acted_key = None
+            self._last_round_dealer = list(dealer)
             if len(player_hands) == 1:
+                self._last_round_player = list(player_hands[0])
                 player = player_hands[0]
                 action, evs = recommend_action(
                     player,
@@ -1117,8 +1233,24 @@ class BlackjackPopupApp(OverlayApp):
                 else:
                     self._set_single_display(action.upper(), action)
                     if evs:
-                        log_detection(self._log_file, dealer, player, conf, action, evs)
+                        log_detection(
+                            self._log_file,
+                            dealer,
+                            player,
+                            conf,
+                            action,
+                            evs,
+                            hand_idx=self.session_stats.hands + 1,
+                            phase=phase,
+                            balance=bal,
+                            current_bet=cur_bet,
+                            target_bet=self._last_target_bet,
+                            buttons_summary=_format_bj_buttons(buttons),
+                            session_pnl=self.session_stats.net_pnl,
+                            max_lines=getattr(self, '_log_max_lines', 5000),
+                        )
             else:
+                self._last_round_player = [c for h in player_hands for c in h]
                 split_results = recommend_split_hands(
                     player_hands,
                     dealer,
@@ -1136,7 +1268,15 @@ class BlackjackPopupApp(OverlayApp):
                     self._last_recommended_action = None
                     self._last_recommended_evs = {}
                 self._set_split_display(split_results, active_hand_idx)
-                log_split_detection(self._log_file, dealer, split_results, conf)
+                log_split_detection(
+                    self._log_file,
+                    dealer,
+                    split_results,
+                    conf,
+                    balance=bal,
+                    current_bet=cur_bet,
+                    max_lines=getattr(self, '_log_max_lines', 5000),
+                )
 
         if self._pending_count >= required_count:
             self._maybe_run_auto_play(res, state)

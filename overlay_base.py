@@ -41,6 +41,7 @@ def load_config() -> dict:
         'pre_click_delay_min_ms': 2000,
         'pre_click_delay_max_ms': 5000,
         'random_mouse_move': True,
+        'log_max_lines': 5000,
         'use_mss': True,
         'blackjack': {
             'log_file': 'detections.log',
@@ -156,6 +157,7 @@ def load_config() -> dict:
             cfg['pre_click_delay_min_ms'] = min_ms
             cfg['pre_click_delay_max_ms'] = max_ms
             cfg['random_mouse_move'] = bool(g.get('random_mouse_move', cfg['random_mouse_move']))
+            cfg['log_max_lines'] = max(200, int(g.get('log_max_lines', cfg['log_max_lines'])))
         if 'capture' in data:
             cfg['use_mss'] = bool(data['capture'].get('use_mss', cfg['use_mss']))
         for section in ('blackjack', 'poker', 'draw_poker', 'colors'):
@@ -251,7 +253,7 @@ def save_zones_to_file(filepath: str, zones: dict, zone_keys: list[str]) -> None
 _LOG_LOCK = threading.Lock()
 
 
-def append_log(log_file: str, line: str, max_lines: int = 500) -> None:
+def append_log(log_file: str, line: str, max_lines: int = 5000) -> None:
     """Ajoute une ligne au fichier de log de façon thread-safe (tronqué à max_lines)."""
     with _LOG_LOCK:
         try:

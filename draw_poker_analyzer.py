@@ -59,23 +59,92 @@ def log_detection(
     ev: float,
     win_prob: float,
     current_desc: str,
+    hand_idx: int | None = None,
+    payout: int | None = None,
+    alt_summary: str = "",
+    ev_gap: float | None = None,
+    held_mask: str = "",
+    unknown_suits: int = 0,
+    session_profit: int | None = None,
+    max_lines: int = 5000,
 ) -> None:
-    """Journalise chaque main de Draw Poker stabilisée dans detections.log (max 500 lignes)."""
+    """Journalise chaque main de Draw Poker stabilisée dans detections.log."""
     cards_str = ",".join(_format_card_label(c) for c in cards)
     keep_str = ",".join(str(p) for p in keep_positions) if keep_positions else "aucune"
+    extras: list[str] = []
+    if hand_idx is not None:
+        extras.append(f"hand=#{hand_idx}")
+    if payout is not None:
+        extras.append(f"payout={payout}x")
+    if held_mask:
+        extras.append(f"held={held_mask}")
+    if alt_summary:
+        extras.append(f"alt={alt_summary}")
+    if ev_gap is not None:
+        extras.append(f"ev_gap={ev_gap:+.3f}x")
+    if unknown_suits > 0:
+        extras.append(f"unk={unknown_suits}")
+    if session_profit is not None:
+        extras.append(f"profit={session_profit:+d}")
+    extra_part = (" | " + " | ".join(extras)) if extras else ""
     line = (
         f"{time.strftime('%Y-%m-%d %H:%M:%S')} | DRAW | C={cards_str} | "
         f"keep={keep_str} | hand={current_desc} | conf={conf:.2f} | "
-        f"action={action_text} | ev={ev:.3f}x | gain={win_prob:.1f}%\n"
+        f"action={action_text} | ev={ev:.3f}x | gain={win_prob:.1f}%{extra_part}\n"
     )
-    append_log(log_file, line)
+    append_log(log_file, line, max_lines=max_lines)
 
 
-def log_automation(log_file: str, action_desc: str, ok: bool, detail: str) -> None:
+def log_round_result(
+    log_file: str,
+    hand_idx: int,
+    won: bool,
+    final_cards: list[tuple[str, str]],
+    hand_desc: str,
+    gain: int | None,
+    delta: int | None,
+    session_profit: int | None,
+    stats: DrawPokerSessionStats,
+    max_lines: int = 5000,
+) -> None:
+    """Journalise le résultat d'une manche Draw Poker clôturée."""
+    losses = max(0, stats.hands - stats.wins)
+    wr = (100.0 * stats.wins / stats.hands) if stats.hands > 0 else 0.0
+    final_s = ",".join(_format_card_label(c) for c in final_cards) if final_cards else "-"
+    gain_s = str(gain) if gain is not None else "-"
+    delta_s = f"{delta:+d}" if delta is not None else "-"
+    prof_s = f"{session_profit:+d}" if session_profit is not None else "-"
+    line = (
+        f"{time.strftime('%Y-%m-%d %H:%M:%S')} | DRAW_STATS | hand=#{hand_idx} | "
+        f"result={'WIN' if won else 'LOSS'} | final={final_s} | hand_desc={hand_desc or '-'} | "
+        f"gain={gain_s} | delta={delta_s} | profit={prof_s} | "
+        f"record={stats.wins}G/{losses}P ({wr:.1f}%)\n"
+    )
+    append_log(log_file, line, max_lines=max_lines)
+
+
+def log_automation(
+    log_file: str,
+    action_desc: str,
+    ok: bool,
+    detail: str,
+    duration_s: float | None = None,
+    phase: str = "",
+    session_profit: int | None = None,
+    max_lines: int = 5000,
+) -> None:
     """Journalise une action d'automatisation Draw Poker dans detections.log."""
     status = "OK" if ok else "ERR"
-    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} | DRAW_BOT | {status} | {action_desc} | {detail}\n"
-    append_log(log_file, line)
+    extras: list[str] = []
+    if duration_s is not None:
+        extras.append(f"dur={duration_s:.2f}s")
+    if phase:
+        extras.append(f"phase={phase}")
+    if session_profit is not None:
+        extras.append(f"profit={session_profit:+d}")
+    extra_part = (" | " + " | ".join(extras)) if extras else ""
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} | DRAW_BOT | {status}{extra_part} | {action_desc} | {detail}\n"
+    append_log(log_file, line, max_lines=max_lines)
 
 
 class DrawPokerPopupApp(OverlayApp):
@@ -87,6 +156,7 @@ class DrawPokerPopupApp(OverlayApp):
         colors = cfg.get('colors', {})
 
         self._log_file = os.path.join(BASE_DIR, dp_cfg.get('log_file', 'detections.log'))
+        self._log_max_lines = int(cfg.get('log_max_lines', 5000))
         self._zones_file = os.path.join(
             BASE_DIR, dp_cfg.get('capture_zones_file', 'draw_poker_capture_zones.json')
         )
@@ -586,6 +656,10 @@ class DrawPokerPopupApp(OverlayApp):
             return
         self._click_busy = True
         self._abort_event.clear()
+        res = self._last_ui_res or {}
+        phase = str(res.get('phase', '') or '')
+        sess_prof = self.session_stats.last_session_profit
+        t0 = time.monotonic()
         if self.root.winfo_exists():
             self.auto_status_label.config(text=f"Action : {action_desc}...", fg='#fef08a')
 
@@ -601,7 +675,10 @@ class DrawPokerPopupApp(OverlayApp):
                     ok, msg = result
             except Exception as exc:
                 ok, msg = False, f"Erreur : {exc}"
-            self._result_queue.put(('click_done', (ok, msg, action_desc, action_kind, meta)))
+            duration_s = time.monotonic() - t0
+            self._result_queue.put(
+                ('click_done', (ok, msg, action_desc, action_kind, meta, duration_s, phase, sess_prof))
+            )
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -729,7 +806,11 @@ class DrawPokerPopupApp(OverlayApp):
                 )
                 self._maybe_run_auto_draw(expected_state)
         elif kind == 'click_done':
-            ok, msg, action_desc, action_kind, _meta = payload
+            if len(payload) >= 8:
+                ok, msg, action_desc, action_kind, _meta, duration_s, phase, sess_prof = payload[:8]
+            else:
+                ok, msg, action_desc, action_kind, _meta = payload
+                duration_s, phase, sess_prof = None, "", None
             self._click_busy = False
             now = time.monotonic()
             self._last_click_ts = now
@@ -743,7 +824,16 @@ class DrawPokerPopupApp(OverlayApp):
             elif action_kind == 'draw':
                 self._last_acted_draw_state = None
 
-            log_automation(self._log_file, action_desc, ok, msg)
+            log_automation(
+                self._log_file,
+                action_desc,
+                ok,
+                msg,
+                duration_s=duration_s,
+                phase=phase,
+                session_profit=sess_prof,
+                max_lines=getattr(self, '_log_max_lines', 5000),
+            )
             if ok and self.detector is not None:
                 self.detector.reset_cache()
 
@@ -785,6 +875,23 @@ class DrawPokerPopupApp(OverlayApp):
                     )
                 )
                 self.session_stats.record_hand(won=won, hand_desc=meta.get('hand_label', ''))
+                delta = (
+                    (profit_val - self._last_profit_before_draw)
+                    if (profit_val is not None and self._last_profit_before_draw is not None)
+                    else None
+                )
+                log_round_result(
+                    self._log_file,
+                    self.session_stats.hands,
+                    won=won,
+                    final_cards=cards,
+                    hand_desc=meta.get('hand_label', ''),
+                    gain=gain_val,
+                    delta=delta,
+                    session_profit=profit_val,
+                    stats=self.session_stats,
+                    max_lines=getattr(self, '_log_max_lines', 5000),
+                )
                 self._awaiting_draw_result = False
                 self.session_label.config(text=self.session_stats.format_summary())
 
@@ -911,13 +1018,14 @@ class DrawPokerPopupApp(OverlayApp):
             else 2
         )
 
+        held_mask = "".join("1" if bool(cb.get('held', False)) else "0" for cb in card_boxes) if len(card_boxes) == 5 else ""
         if self._pending_count >= required_count and state != self._last_applied_state:
             self._confirmed_cards = state
             self._last_applied_state = state
             self._last_rec = None
             threading.Thread(
                 target=self._run_draw_poker_analysis,
-                args=(list(cards[:5]), conf, state),
+                args=(list(cards[:5]), conf, state, held_mask, self.session_stats.hands + 1, money.get('session_profit')),
                 daemon=True,
             ).start()
         elif state == self._last_applied_state and self._last_rec is not None:
@@ -928,6 +1036,9 @@ class DrawPokerPopupApp(OverlayApp):
         cards: list[tuple[str, str]],
         conf: float,
         expected_state,
+        held_mask: str = "",
+        hand_idx: int | None = None,
+        session_profit: int | None = None,
     ):
         """Calcule la combinaison optimale dans un thread et met à jour l'interface."""
         rec = recommend_draw_poker_hold(cards, paytable=self._paytable)
@@ -964,6 +1075,16 @@ class DrawPokerPopupApp(OverlayApp):
         ))
 
         if action is not None:
+            alt_summary = (
+                format_hold_summary(rec['second_best'], norm_cards)
+                if rec['second_best'] is not None
+                else ""
+            )
+            ev_gap = (
+                float(rec['ev']) - float(rec['second_best']['ev'])
+                if rec['second_best'] is not None
+                else None
+            )
             log_detection(
                 self._log_file,
                 norm_cards,
@@ -973,6 +1094,14 @@ class DrawPokerPopupApp(OverlayApp):
                 rec['ev'],
                 rec['win_prob'],
                 current_hand['description'],
+                hand_idx=hand_idx,
+                payout=current_hand.get('payout'),
+                alt_summary=alt_summary,
+                ev_gap=ev_gap,
+                held_mask=held_mask,
+                unknown_suits=int(rec.get('unknown_suits', 0) or 0),
+                session_profit=session_profit,
+                max_lines=getattr(self, '_log_max_lines', 5000),
             )
 
 

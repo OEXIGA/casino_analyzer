@@ -2201,6 +2201,9 @@ def parse_action_state(ocr_items, conf_threshold: float = 0.45) -> tuple[bool | 
 
     # Passe 3 : secours sur Suivre/Call sans montant ou Tapis/All-in
     for b in parsed_boxes:
+        norm_ns = re.sub(r'[^a-z0-9]', '', b['norm'])
+        if 'autourde' in norm_ns or 'tourde' in norm_ns:
+            continue
         if any(k in b['norm'] for k in ('suivre', 'suivr', 'call', 'tapis', 'all-in', 'allin')):
             return False, _find_nearby_amount(b)
 
@@ -2714,6 +2717,8 @@ class PokerVisionDetector:
             raw = it['raw']
             if (
                 'avous' in norm
+                or 'autourde' in norm
+                or 'tourde' in norm
                 or 'vousetescouche' in norm
                 or 'attendez' in norm
                 or 'coucheattendez' in norm
@@ -2721,10 +2726,19 @@ class PokerVisionDetector:
                 or 'termine' in norm
             ):
                 status_item = it
-                if 'partietermine' in norm or 'termine' in norm:
+                if 'partietermine' in norm or (
+                    'termine' in norm and 'main' not in norm and 'manche' not in norm and 'tour' not in norm
+                ):
                     status_game_over = True
                     status_folded_or_waiting = True
-                elif 'vousetescouche' in norm or 'attendez' in norm or 'coucheattendez' in norm:
+                elif (
+                    'autourde' in norm
+                    or 'tourde' in norm
+                    or 'vousetescouche' in norm
+                    or 'attendez' in norm
+                    or 'coucheattendez' in norm
+                    or 'termine' in norm
+                ):
                     status_folded_or_waiting = True
                 elif 'avous' in norm:
                     status_is_my_turn = True
@@ -2745,7 +2759,7 @@ class PokerVisionDetector:
         for it in items:
             norm = it['norm']
             raw = it['raw']
-            if 'quitter' in norm:
+            if it is status_item or 'quitter' in norm or 'autourde' in norm or 'tourde' in norm:
                 continue
 
             kind = None
