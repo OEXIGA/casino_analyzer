@@ -17,6 +17,7 @@ from blackjack_automation import (
     humanized_move_and_wait,
     is_corner_failsafe,
     is_escape_pressed,
+    pick_click_point,
     point_in_any_rect,
 )
 
@@ -148,7 +149,10 @@ class DrawPokerAutomator:
             return False, "Bouton introuvable"
         if not button_info.get('enabled', True):
             return False, f"Bouton '{button_info.get('label', '?')}' désactivé"
-        cx, cy = button_info['center']
+        pt = pick_click_point(button_info, randomize=self.random_mouse_move)
+        if pt is None:
+            return False, "Bouton introuvable"
+        cx, cy = pt
         ok, msg = self.click_point(
             cx,
             cy,
@@ -195,15 +199,15 @@ class DrawPokerAutomator:
             return False, "Bouton Draw désactivé", meta
 
         for idx in range(5):
-            center = card_boxes[idx].get('center')
-            if not center:
+            card_pt = pick_click_point(card_boxes[idx], randomize=self.random_mouse_move)
+            if card_pt is None:
                 return False, f"Centre carte #{idx + 1} introuvable", meta
             want_hold = bool(keep_flags[idx])
             is_held = bool(card_boxes[idx].get('held', False))
             if is_held != want_hold:
                 ok, msg = self.click_point(
-                    center[0],
-                    center[1],
+                    card_pt[0],
+                    card_pt[1],
                     excluded_rects=excluded_rects,
                     abort_event=abort_event,
                     delay_after_ms=self.card_click_delay_ms,

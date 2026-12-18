@@ -198,6 +198,7 @@ class PokerPopupApp(OverlayApp):
         self._hand_board_len: int = 0
         self._board_drop_count: int = 0
         self._hand_aggression_streets: set[int] = set()
+        self._hand_bet_streets: set[int] = set()
         self._current_street: int | None = None
         self._street_pot_ref: int | None = None
         self._street_pstack_ref: int | None = None
@@ -455,6 +456,7 @@ class PokerPopupApp(OverlayApp):
         self._hand_board_len = 0
         self._board_drop_count = 0
         self._hand_aggression_streets = set()
+        self._hand_bet_streets = set()
         self._current_street = None
         self._street_pot_ref = None
         self._street_pstack_ref = None
@@ -467,7 +469,7 @@ class PokerPopupApp(OverlayApp):
         p_stack: int | None,
     ) -> int | None:
         if (
-            num_opp == 1
+            num_opp >= 1
             and can_check is False
             and to_call is not None
             and to_call > 0
@@ -477,8 +479,9 @@ class PokerPopupApp(OverlayApp):
             and self._street_pot_ref is not None
             and self._street_pstack_ref is not None
         ):
+            eff_call_amt = min(to_call, p_stack)
             my_street_bet = max(0, self._street_pstack_ref - p_stack)
-            return self._street_pot_ref + 2 * my_street_bet + to_call
+            return self._street_pot_ref + (num_opp + 1) * my_street_bet + num_opp * eff_call_amt
         return None
 
     def _compute_prior_aggression(
@@ -630,6 +633,21 @@ class PokerPopupApp(OverlayApp):
             executed_action=act,
         )
 
+    @staticmethod
+    def _has_enabled_button_for_action(action: str | None, buttons: dict) -> bool:
+        """Vérifie si le bouton cible (ou repli sûr) est actuellement actif."""
+        if not buttons or not action:
+            return False
+        if action == 'FOLD':
+            return bool(buttons.get('fold', {}).get('enabled') or buttons.get('check', {}).get('enabled'))
+        if action == 'CHECK':
+            return bool(buttons.get('check', {}).get('enabled'))
+        if action == 'CALL':
+            return any(buttons.get(k, {}).get('enabled') for k in ('call', 'all_in_call', 'check'))
+        if action in ('RAISE', 'RAISE FORT', 'ALL-IN'):
+            return any(buttons.get(k, {}).get('enabled') for k in ('raise', 'call', 'all_in_call', 'check'))
+        return False
+
     def _maybe_run_auto_play(self, expected_state, dec: dict | None):
         if not self._auto_play or self._click_busy or not self._auto_running:
             return
@@ -644,10 +662,13 @@ class PokerPopupApp(OverlayApp):
         if expected_state is None or expected_state == self._last_acted_key:
             return
 
-        self._last_acted_key = expected_state
         buttons = res.get('buttons', {})
-        excluded = self._get_own_window_rects()
         act = dec['action']
+        if not self._has_enabled_button_for_action(act, buttons):
+            return
+
+        self._last_acted_key = expected_state
+        excluded = self._get_own_window_rects()
         allow_all_in = bool(self._strategy_cfg.get('allow_all_in', False))
         self._run_click_async(
             lambda: self.automator.execute_action(
@@ -688,7 +709,19 @@ class PokerPopupApp(OverlayApp):
         pot, can_check, to_call, p_stack, opp_stacks = self._last_detected_context
         if len(p_cards) >= 2:
             street = 0 if len(b_cards) < 3 else (1 if len(b_cards) == 3 else (2 if len(b_cards) == 4 else 3))
+            called_prev_streets = sum(1 for s in self._hand_bet_streets if 1 <= s < street)
+            faced_raise_on_street = bool(
+                street >= 0
+                and street in self._hand_bet_streets
+                and can_check is False
+                and to_call is not None
+                and to_call > 0
+            )
             prior_aggression = self._compute_prior_aggression(street, can_check, to_call)
+            if called_prev_streets >= 2:
+                prior_aggression = max(prior_aggression, 1)
+            if faced_raise_on_street:
+                prior_aggression = max(prior_aggression, min(3, 1 + called_prev_streets))
             preflop_raised = (0 in self._hand_aggression_streets)
             prev_street_checked = bool(street >= 2 and (street - 1) not in self._hand_aggression_streets)
             max_callable_pot = self._compute_max_callable_pot(num_opp, can_check, to_call, p_stack)
@@ -697,11 +730,12 @@ class PokerPopupApp(OverlayApp):
             preflop_raised = False
             prev_street_checked = False
             max_callable_pot = None
+            faced_raise_on_street = False
         is_my_turn = bool(self._last_ui_res.get('is_my_turn', False)) if self._last_ui_res else False
         state = (
             tuple(p_cards), tuple(b_cards), num_opp, can_check, pot, to_call,
             p_stack, tuple(opp_stacks), prior_aggression, preflop_raised,
-            prev_street_checked, max_callable_pot, is_my_turn,
+            prev_street_checked, max_callable_pot, faced_raise_on_street, is_my_turn,
         )
         self._pending_state = state
         self._pending_count = 2
@@ -713,6 +747,7 @@ class PokerPopupApp(OverlayApp):
                     list(p_cards[:2]), list(b_cards[:5]), num_opp, conf, state,
                     pot, to_call, can_check, p_stack, list(opp_stacks),
                     prior_aggression, preflop_raised, prev_street_checked, max_callable_pot,
+                    faced_raise_on_street,
                 ),
                 daemon=True,
             ).start()
@@ -738,11 +773,17 @@ class PokerPopupApp(OverlayApp):
                 self._last_replay_click_ts = now
             if ok and executed_action:
                 self.session_stats.record_action(executed_action)
+                if executed_action in ('RAISE', 'RAISE FORT', 'ALL-IN') and self._current_street is not None:
+                    self._hand_bet_streets.add(self._current_street)
                 if self.root.winfo_exists():
                     self.session_label.config(text=self.session_stats.format_summary())
             log_automation(self._log_file, action_desc, ok, msg)
             if self.detector is not None:
                 self.detector.reset_cache()
+            if not ok and not ('Arrêt' in msg or 'ESC' in msg):
+                # Libérer le verrou d'état pour reprendre dès le prochain scan sans attendre
+                self._last_acted_key = None
+                self._last_applied_state = None
             if self.root.winfo_exists():
                 if not ok and ('Arrêt' in msg or 'ESC' in msg):
                     self._set_auto_play(False, msg)
@@ -874,6 +915,7 @@ class PokerPopupApp(OverlayApp):
                 self._hand_board_len = 0
                 self._board_drop_count = 0
                 self._hand_aggression_streets = set()
+                self._hand_bet_streets = set()
                 self._current_street = None
                 self._street_pot_ref = None
                 self._street_pstack_ref = None
@@ -885,6 +927,7 @@ class PokerPopupApp(OverlayApp):
                 self._hand_board_len = len(board_cards)
                 self._board_drop_count = 0
                 self._hand_aggression_streets = set()
+                self._hand_bet_streets = set()
                 self._current_street = None
                 self._street_pot_ref = None
                 self._street_pstack_ref = None
@@ -903,14 +946,38 @@ class PokerPopupApp(OverlayApp):
                 self._street_pot_ref = pot if (can_check is True and pot is not None) else None
                 self._street_pstack_ref = p_stack if (can_check is True and p_stack is not None) else None
             elif can_check is True and pot is not None and p_stack is not None:
-                if street == 0 or self._street_pot_ref is None:
+                if self._street_pot_ref is None:
                     self._street_pot_ref = pot
                     self._street_pstack_ref = p_stack
+                elif street == 0 and pot <= self._street_pot_ref + max(20, int(0.35 * p_stack)):
+                    # Préflop : accepte les limps/blindes mais protège contre un tapis adverse transitoire
+                    self._street_pot_ref = pot
+                    self._street_pstack_ref = p_stack
+
+            if (
+                street >= 1
+                and self._street_pstack_ref is not None
+                and p_stack is not None
+                and p_stack < self._street_pstack_ref
+            ):
+                self._hand_bet_streets.add(street)
 
             if can_check is False and to_call is not None and to_call > 0:
                 if street >= 1 or self._is_meaningful_preflop_raise(pot, to_call, p_stack):
                     self._hand_aggression_streets.add(street)
+            called_prev_streets = sum(1 for s in self._hand_bet_streets if 1 <= s < street)
+            faced_raise_on_street = bool(
+                street >= 0
+                and street in self._hand_bet_streets
+                and can_check is False
+                and to_call is not None
+                and to_call > 0
+            )
             prior_aggression = self._compute_prior_aggression(street, can_check, to_call)
+            if called_prev_streets >= 2:
+                prior_aggression = max(prior_aggression, 1)
+            if faced_raise_on_street:
+                prior_aggression = max(prior_aggression, min(3, 1 + called_prev_streets))
             preflop_raised = (0 in self._hand_aggression_streets)
             prev_street_checked = bool(street >= 2 and (street - 1) not in self._hand_aggression_streets)
             max_callable_pot = self._compute_max_callable_pot(num_opp, can_check, to_call, p_stack)
@@ -919,11 +986,12 @@ class PokerPopupApp(OverlayApp):
             preflop_raised = False
             prev_street_checked = False
             max_callable_pot = None
+            faced_raise_on_street = False
 
         state = (
             tuple(player_cards), tuple(board_cards), num_opp, can_check, pot, to_call,
             p_stack, tuple(opp_stacks), prior_aggression, preflop_raised,
-            prev_street_checked, max_callable_pot, is_my_turn,
+            prev_street_checked, max_callable_pot, faced_raise_on_street, is_my_turn,
         )
         if state == self._pending_state:
             self._pending_count += 1
@@ -968,11 +1036,24 @@ class PokerPopupApp(OverlayApp):
                         list(player_cards[:2]), list(board_cards[:5]), num_opp, conf, state,
                         pot, to_call, can_check, p_stack, list(opp_stacks),
                         prior_aggression, preflop_raised, prev_street_checked, max_callable_pot,
+                        faced_raise_on_street,
                     ),
                     daemon=True,
                 ).start()
             else:
                 self._set_action_display("--", 0.0, "--", None)
+        elif (
+            state == self._last_applied_state
+            and len(player_cards) >= 2
+            and is_my_turn
+            and self._auto_play
+            and not self._click_busy
+            and self._last_decision is not None
+        ):
+            if self._last_acted_key == state and (time.monotonic() - self._last_click_ts) * 1000.0 >= 5500.0:
+                self._last_acted_key = None
+            if self._last_acted_key != state:
+                self._maybe_run_auto_play(state, self._last_decision)
 
     def _run_poker_analysis(
         self,
@@ -990,6 +1071,7 @@ class PokerPopupApp(OverlayApp):
         preflop_raised: bool = False,
         prev_street_checked: bool = False,
         max_callable_pot: int | None = None,
+        faced_raise_on_street: bool = False,
     ):
         """Simulation Monte Carlo vectorisée dans un thread."""
         dec = recommend_poker_decision(
@@ -1007,6 +1089,7 @@ class PokerPopupApp(OverlayApp):
             preflop_raised=preflop_raised,
             prev_street_checked=prev_street_checked,
             max_callable_pot=max_callable_pot,
+            faced_raise_on_street=faced_raise_on_street,
         )
         action = dec['action']
         wr = dec['wr']

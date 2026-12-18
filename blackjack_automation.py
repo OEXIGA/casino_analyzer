@@ -8,6 +8,7 @@ Inclut des garde-fous : arrêt d'urgence via touche Échap (ESC), coin haut-gauc
 
 import ctypes
 from ctypes import wintypes
+import math
 import random
 import threading
 import time
@@ -103,6 +104,78 @@ def _check_failsafe_state(
     return None
 
 
+def pick_click_point(
+    target_info: dict | None,
+    randomize: bool = True,
+    inset_ratio: float | None = None,
+) -> tuple[int, int] | None:
+    """
+    Choisit un point de clic à l'intérieur d'un élément détecté (bouton, carte, jeton).
+    Lorsque randomize=True, élargit la zone de variation selon le type d'élément.
+    """
+    if not target_info:
+        return None
+    bbox = target_info.get('bbox')
+    center = target_info.get('center')
+    if center is None and bbox is not None and len(bbox) == 4:
+        center = (
+            int(round(0.5 * (bbox[0] + bbox[2]))),
+            int(round(0.5 * (bbox[1] + bbox[3]))),
+        )
+    if center is None:
+        return None
+
+    cx, cy = int(round(center[0])), int(round(center[1]))
+    if not randomize:
+        return cx, cy
+
+    if bbox is not None and len(bbox) == 4:
+        x0 = int(round(bbox[0]))
+        y0 = int(round(bbox[1]))
+        x1 = int(round(bbox[2]))
+        y1 = int(round(bbox[3]))
+        bw = x1 - x0
+        bh = y1 - y0
+        if bw >= 4 and bh >= 4:
+            is_chip_or_bet = bool(
+                'value' in target_info
+                or 'mise' in str(target_info.get('label', '')).lower()
+            )
+            if inset_ratio is not None:
+                eff_inset = float(inset_ratio)
+            elif is_chip_or_bet:
+                eff_inset = 0.22
+            elif 'held' in target_info:
+                eff_inset = 0.14
+            elif 'label' in target_info:
+                # La bbox OCR ne couvre que le texte au cœur du bouton : élargir légèrement dans le bouton
+                pad_x = min(10, int(round(bw * 0.18)))
+                pad_y = min(5, int(round(bh * 0.30)))
+                lo_x = max(0, x0 - pad_x)
+                hi_x = max(lo_x, x1 + pad_x)
+                lo_y = max(0, y0 - pad_y)
+                hi_y = max(lo_y, y1 + pad_y)
+                return random.randint(lo_x, hi_x), random.randint(lo_y, hi_y)
+            else:
+                eff_inset = 0.16
+
+            mx = max(1, int(round(bw * eff_inset)))
+            my = max(1, int(round(bh * eff_inset)))
+            lo_x, hi_x = x0 + mx, x1 - mx
+            lo_y, hi_y = y0 + my, y1 - my
+            if lo_x > hi_x:
+                rx = max(1, min(2, bw // 4))
+                lo_x, hi_x = max(x0, cx - rx), min(x1, cx + rx)
+            if lo_y > hi_y:
+                ry = max(1, min(2, bh // 4))
+                lo_y, hi_y = max(y0, cy - ry), min(y1, cy + ry)
+            lo_x, hi_x = max(0, min(lo_x, hi_x)), max(0, max(lo_x, hi_x))
+            lo_y, hi_y = max(0, min(lo_y, hi_y)), max(0, max(lo_y, hi_y))
+            return random.randint(lo_x, hi_x), random.randint(lo_y, hi_y)
+
+    return max(0, cx + random.randint(-5, 5)), max(0, cy + random.randint(-5, 5))
+
+
 def humanized_move_and_wait(
     target_x: int,
     target_y: int,
@@ -111,21 +184,39 @@ def humanized_move_and_wait(
     move_fn=None,
     abort_event: threading.Event | None = None,
     use_os_failsafe: bool = True,
+    delay_jitter_ratio: float = 0.35,
 ) -> tuple[bool, str]:
     """
-    Effectue des mouvements aléatoires fluides (courbes de Bézier) sans entrer
-    dans le coin (0..5, 0..5), puis attend la fin du délai total avant le clic.
+    Effectue un glissement de souris calme et fluide (courbe de Bézier quadratique
+    lisse sans tremblement) hors du coin (0..5, 0..5), avec délai pré-clic variable.
     """
     reason = _check_failsafe_state(abort_event, use_os_failsafe)
     if reason is not None:
         return False, reason
 
     tx, ty = int(round(target_x)), int(round(target_y))
-    total_sec = max(0.0, float(pre_click_delay_ms) / 1000.0)
-    if not random_mouse_move and total_sec <= 0.0:
+    base_sec = max(0.0, float(pre_click_delay_ms) / 1000.0)
+    if not random_mouse_move and base_sec <= 0.0:
         return True, ""
 
+    if base_sec > 0.0 and random_mouse_move:
+        jitter = max(0.0, min(0.60, float(delay_jitter_ratio)))
+        total_sec = base_sec * random.uniform(1.0 - jitter, 1.0 + jitter)
+    else:
+        total_sec = base_sec
+
     t_start = time.monotonic()
+
+    def _sleep_chunks(duration_sec: float) -> str | None:
+        rem = max(0.0, float(duration_sec))
+        while rem > 0.0:
+            err = _check_failsafe_state(abort_event, use_os_failsafe)
+            if err is not None:
+                return err
+            chunk = min(0.02, rem)
+            time.sleep(chunk)
+            rem -= chunk
+        return _check_failsafe_state(abort_event, use_os_failsafe)
 
     if random_mouse_move:
         mover = move_fn or _native_move_cursor
@@ -143,74 +234,73 @@ def humanized_move_and_wait(
             try:
                 sx, sy = get_cursor_pos()
             except Exception:
-                sx, sy = tx - random.randint(45, 160), ty - random.randint(35, 120)
+                sx, sy = tx - random.randint(40, 120), ty - random.randint(25, 90)
         else:
-            sx = tx - random.randint(45, 160)
-            sy = ty - random.randint(35, 120)
+            sx = tx - random.randint(40, 120)
+            sy = ty - random.randint(25, 90)
         sx, sy = _clamp(sx, sy)
 
-        n_waypoints = random.choice((1, 2))
-        waypoints: list[tuple[int, int]] = []
-        for idx in range(n_waypoints):
-            frac = (idx + 1) / (n_waypoints + 1)
-            bx = sx + (tx - sx) * frac
-            by = sy + (ty - sy) * frac
-            waypoints.append(_clamp(bx + random.randint(-180, 180), by + random.randint(-120, 120)))
+        # 1. Petite pause initiale calme avant d'amorcer le déplacement
+        if total_sec > 0.0:
+            err = _sleep_chunks(total_sec * random.uniform(0.12, 0.32))
+            if err is not None:
+                return False, err
 
-        anchors = [(sx, sy)] + waypoints + [(tx, ty)]
-        n_segs = len(anchors) - 1
-        move_sec = total_sec * random.uniform(0.65, 0.80) if total_sec > 0.0 else 0.16
+        # 2. Une unique courbe de Bézier quadratique douce, sans tremblement
+        dx = float(tx - sx)
+        dy = float(ty - sy)
+        dist = math.hypot(dx, dy)
+        mid_x = 0.5 * (sx + tx)
+        mid_y = 0.5 * (sy + ty)
 
-        for seg_idx in range(n_segs):
-            p0x, p0y = anchors[seg_idx]
-            p2x, p2y = anchors[seg_idx + 1]
-            cx, cy = _clamp(
-                0.5 * (p0x + p2x) + random.randint(-100, 100),
-                0.5 * (p0y + p2y) + random.randint(-80, 80),
-            )
-            seg_sec = move_sec / n_segs
-            steps = max(8, min(40, int(round(seg_sec / 0.02))))
-            step_sec = seg_sec / steps
-            is_last_seg = (seg_idx == n_segs - 1)
+        if dist >= 8.0:
+            nx, ny = -dy / dist, dx / dist
+            max_arc = max(8.0, min(45.0, dist * 0.18))
+            arc = random.uniform(8.0, max_arc) * random.choice((-1.0, 1.0))
+            cx, cy = _clamp(mid_x + nx * arc, mid_y + ny * arc)
+        else:
+            ang = random.uniform(0.0, 2.0 * math.pi)
+            arc = random.uniform(12.0, 26.0)
+            cx, cy = _clamp(mid_x + math.cos(ang) * arc, mid_y + math.sin(ang) * arc)
 
-            for s in range(1, steps + 1):
-                reason = _check_failsafe_state(abort_event, use_os_failsafe)
-                if reason is not None:
-                    return False, reason
+        move_sec = total_sec * random.uniform(0.35, 0.56) if total_sec > 0.0 else 0.18
+        steps = max(30, min(70, int(round(max(move_sec / 0.02, dist / 10.0))))) if total_sec > 0.0 else 18
+        step_sec = move_sec / steps
 
-                u = s / steps
-                e = u * u * (3.0 - 2.0 * u)
-                inv = 1.0 - e
-                bx = inv * inv * p0x + 2.0 * inv * e * cx + e * e * p2x
-                by = inv * inv * p0y + 2.0 * inv * e * cy + e * e * p2y
+        for s in range(1, steps + 1):
+            err = _check_failsafe_state(abort_event, use_os_failsafe)
+            if err is not None:
+                return False, err
 
-                if is_last_seg and s == steps:
-                    px, py = tx, ty
-                else:
-                    px, py = _clamp(bx + random.randint(-2, 2), by + random.randint(-2, 2))
+            u = s / steps
+            e = (u ** 3) * (u * (6.0 * u - 15.0) + 10.0)
+            inv = 1.0 - e
+            bx = inv * inv * sx + 2.0 * inv * e * cx + e * e * tx
+            by = inv * inv * sy + 2.0 * inv * e * cy + e * e * ty
 
-                try:
-                    mover(px, py)
-                except Exception as exc:
-                    return False, f"Erreur mouvement souris ({px}, {py}) : {exc}"
+            if s == steps:
+                px, py = tx, ty
+            else:
+                px, py = _clamp(bx, by)
 
-                rem_step = step_sec
-                while rem_step > 0.0:
-                    reason = _check_failsafe_state(abort_event, use_os_failsafe)
-                    if reason is not None:
-                        return False, reason
-                    chunk = min(0.02, rem_step)
-                    time.sleep(chunk)
-                    rem_step -= chunk
+            try:
+                mover(px, py)
+            except Exception as exc:
+                return False, f"Erreur mouvement souris ({px}, {py}) : {exc}"
 
-        reason = _check_failsafe_state(abort_event, use_os_failsafe)
-        if reason is not None:
-            return False, reason
+            err = _sleep_chunks(step_sec)
+            if err is not None:
+                return False, err
+
+        err = _check_failsafe_state(abort_event, use_os_failsafe)
+        if err is not None:
+            return False, err
         try:
             mover(tx, ty)
         except Exception as exc:
             return False, f"Erreur mouvement final ({tx}, {ty}) : {exc}"
 
+    # 3. Repos immobile sur la cible jusqu'à la fin du délai aléatoire pré-clic
     while True:
         reason = _check_failsafe_state(abort_event, use_os_failsafe)
         if reason is not None:
@@ -224,10 +314,10 @@ def humanized_move_and_wait(
 
 
 def _native_left_click(x: int, y: int) -> None:
-    """Déplace le curseur en (x, y) et envoie un clic gauche Windows via SendInput."""
+    """Déplace le curseur en (x, y) et envoie un clic gauche réaliste via SendInput."""
     user32 = ctypes.windll.user32
     user32.SetCursorPos(int(x), int(y))
-    time.sleep(0.015)
+    time.sleep(random.uniform(0.012, 0.028))
 
     down = _INPUT(
         type=_INPUT_MOUSE,
@@ -237,10 +327,11 @@ def _native_left_click(x: int, y: int) -> None:
         type=_INPUT_MOUSE,
         union=_INPUT_UNION(mi=_MOUSEINPUT(0, 0, 0, _MOUSEEVENTF_LEFTUP, 0, 0)),
     )
-    arr = (_INPUT * 2)(down, up)
-    sent = user32.SendInput(2, arr, ctypes.sizeof(_INPUT))
-    if sent != 2:
-        raise OSError(f"SendInput n'a envoyé que {sent}/2 événements")
+    if user32.SendInput(1, ctypes.byref(down), ctypes.sizeof(_INPUT)) != 1:
+        raise OSError("SendInput LEFTDOWN a échoué")
+    time.sleep(random.uniform(0.035, 0.090))
+    if user32.SendInput(1, ctypes.byref(up), ctypes.sizeof(_INPUT)) != 1:
+        raise OSError("SendInput LEFTUP a échoué")
 
 
 def is_escape_pressed() -> bool:
@@ -388,7 +479,10 @@ class BlackjackAutomator:
             return False, "Bouton introuvable"
         if not button_info.get('enabled', True):
             return False, f"Bouton '{button_info.get('label', '?')}' désactivé"
-        cx, cy = button_info['center']
+        pt = pick_click_point(button_info, randomize=self.random_mouse_move)
+        if pt is None:
+            return False, "Bouton introuvable"
+        cx, cy = pt
         ok, msg = self.click_point(cx, cy, excluded_rects=excluded_rects, abort_event=abort_event, wait_ms=wait_ms)
         if not ok:
             return False, msg
@@ -454,13 +548,13 @@ class BlackjackAutomator:
         if not plan:
             return False, "Impossible de décomposer la mise en jetons"
 
-        spot_x, spot_y = bet_spot['center']
         desc_parts: list[str] = []
         for chip_val, count in plan:
             chip_info = chips.get(chip_val)
-            if not chip_info or not chip_info.get('center'):
+            chip_pt = pick_click_point(chip_info, randomize=self.random_mouse_move)
+            if chip_pt is None:
                 return False, f"Jeton {chip_val} introuvable"
-            cx, cy = chip_info['center']
+            cx, cy = chip_pt
             ok, msg = self.click_point(
                 cx,
                 cy,
@@ -472,6 +566,10 @@ class BlackjackAutomator:
                 return False, msg
 
             for _ in range(count):
+                spot_pt = pick_click_point(bet_spot, randomize=self.random_mouse_move)
+                if spot_pt is None:
+                    return False, "Zone MISE introuvable"
+                spot_x, spot_y = spot_pt
                 ok, msg = self.click_point(
                     spot_x,
                     spot_y,
@@ -517,7 +615,10 @@ class BlackjackAutomator:
         if reason is not None:
             return False, reason
 
-        dx, dy = deal_btn['center']
+        deal_pt = pick_click_point(deal_btn, randomize=self.random_mouse_move)
+        if deal_pt is None:
+            return False, f"{bet_msg} (bouton Distribuer introuvable)"
+        dx, dy = deal_pt
         deal_ok, deal_msg = self.click_point(
             dx,
             dy,

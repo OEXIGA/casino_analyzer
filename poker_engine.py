@@ -708,6 +708,7 @@ def _estimate_opponent_range(
     prior_aggression: int = 0,
     preflop_raised: bool = False,
     prev_street_checked: bool = False,
+    faced_raise_on_street: bool = False,
 ) -> tuple[int, int]:
     """
     Estime (top_frac_pct, bluff_w_pct) de la range du miseur adverse
@@ -746,8 +747,18 @@ def _estimate_opponent_range(
                 top_frac, bluff_w = 0.22, 0.12
             else:
                 top_frac, bluff_w = 0.10, 0.08
+        elif faced_raise_on_street:
+            top_frac, bluff_w = (0.20, 0.14) if num_opponents == 1 else (0.18, 0.12)
         elif call_ratio is not None and call_ratio >= 0.22:
             top_frac, bluff_w = 0.22, 0.15
+        elif (
+            not is_bb_limp
+            and call_ratio is not None
+            and call_ratio >= 0.18
+            and spr_before_bet is not None
+            and spr_before_bet <= 2.5
+        ):
+            top_frac, bluff_w = 0.24, 0.15
         elif not is_bb_limp and bet_to_pre >= 1.10:
             top_frac, bluff_w = 0.24, 0.15
         elif not is_bb_limp and bet_to_pre >= 0.65:
@@ -771,10 +782,14 @@ def _estimate_opponent_range(
             and not preflop_raised
             and prev_street_checked
             and bet_to_pre <= 0.75
+            and not faced_raise_on_street
         )
         if delayed_limped_bet:
             top_frac = max(top_frac, 0.42)
             bluff_w = max(bluff_w, 0.32)
+        elif faced_raise_on_street:
+            top_frac = min(top_frac, 0.16 if board_len >= 5 else 0.24)
+            bluff_w = min(bluff_w, 0.10 if board_len >= 5 else 0.16)
         elif board_len >= 5:
             top_frac *= 0.90
             bluff_w *= 0.85
@@ -796,8 +811,11 @@ def _estimate_opponent_range(
         top_frac = min(1.0, top_frac * 1.12)
         bluff_w = min(0.60, bluff_w * 1.15)
 
-    min_top = 20 if (board_len >= 3 and preflop_raised) else (15 if board_len >= 3 else 10)
-    min_bluff = 10 if board_len >= 3 else 5
+    min_top = (
+        10 if (faced_raise_on_street and board_len >= 5)
+        else (20 if (board_len >= 3 and preflop_raised) else (15 if board_len >= 3 else 10))
+    )
+    min_bluff = 5 if (faced_raise_on_street and board_len >= 5) else (10 if board_len >= 3 else 5)
     top_pct = max(min_top, min(100, int(round(top_frac * 100.0 / 5.0) * 5)))
     bluff_pct = max(min_bluff, min(100, int(round(bluff_w * 100.0 / 5.0) * 5)))
     return top_pct, bluff_pct
@@ -906,12 +924,22 @@ def recommend_poker_decision(
     preflop_raised: bool = False,
     prev_street_checked: bool = False,
     max_callable_pot: int | None = None,
+    faced_raise_on_street: bool = False,
 ) -> dict:
     """
     Évalue la main, les tapis, le SPR et retourne un dictionnaire complet de décision :
     {action, wr, effective_wr, hand_desc, category, sizing_hint, stack_info, pot_odds, risk_note}.
     """
     n_opp = max(1, int(num_opponents))
+    if (
+        to_call is not None
+        and to_call > 0
+        and player_stack is not None
+        and player_stack > 0
+        and to_call > player_stack
+    ):
+        to_call = int(player_stack)
+
     valid_opp = [int(s) for s in (opponent_stacks or []) if s is not None and s > 0]
     max_opp = max(valid_opp) if valid_opp else None
     call_pot = pot
@@ -920,15 +948,16 @@ def recommend_poker_decision(
         and call_pot > 0
         and to_call is not None
         and to_call > 0
-        and n_opp == 1
         and player_stack is not None
         and player_stack > 0
         and to_call >= player_stack
     ):
         if max_callable_pot is not None and max_callable_pot > 0 and call_pot > max_callable_pot:
             call_pot = max_callable_pot
-        elif len(valid_opp) == 1 and max_opp is not None and max_opp > player_stack and call_pot > max_opp:
+        elif n_opp == 1 and max_opp is not None and max_opp > player_stack and call_pot > max_opp:
             call_pot = max(to_call, call_pot - (max_opp - player_stack))
+        elif n_opp >= 2 and call_pot > (n_opp + 2) * player_stack:
+            call_pot = (n_opp + 1) * player_stack
 
     if call_pot is not None and call_pot > 0 and to_call is not None and to_call > 0:
         if call_pot < to_call:
@@ -979,7 +1008,27 @@ def recommend_poker_decision(
         else 100
     )
 
-    if can_check is False and to_call is not None and to_call > 0:
+    is_unraised_blinds = bool(
+        not postflop
+        and not faced_raise_on_street
+        and prior_aggression == 0
+        and to_call is not None
+        and to_call > 0
+        and effective_pot is not None
+        and effective_pot > 0
+        and (
+            (
+                abs(effective_pot - 1.5 * to_call) <= 2
+                and (player_stack is None or player_stack <= 0 or to_call <= 0.18 * player_stack)
+            )
+            or (
+                abs(effective_pot - 3.0 * to_call) <= 2
+                and (player_stack is None or player_stack <= 0 or to_call <= 0.18 * player_stack)
+            )
+        )
+    )
+
+    if can_check is False and to_call is not None and to_call > 0 and not is_unraised_blinds:
         top_pct, bluff_pct = _estimate_opponent_range(
             board_len=len(norm_board),
             to_call=to_call,
@@ -991,6 +1040,7 @@ def recommend_poker_decision(
             prior_aggression=prior_aggression,
             preflop_raised=preflop_raised,
             prev_street_checked=prev_street_checked,
+            faced_raise_on_street=faced_raise_on_street,
         )
         wr, range_wr = simulate_holdem_equity(
             norm_hole,
@@ -1093,19 +1143,39 @@ def recommend_poker_decision(
     )
 
     # Prudence post-flop : RAISE FORT exige une vraie main faite (ou très forte équité)
-    made_hand_ok = (
+    river_one_pair_pot_control = bool(
+        postflop
+        and len(norm_board) >= 5
+        and risk_profile == 'prudent'
+        and effective_category == 0
+        and prior_aggression >= 1
+    )
+    made_hand_ok = (not river_one_pair_pot_control) and (
         (not postflop)
         or (effective_category >= 1)
         or (effective_category == 0 and is_top_or_over_pair and effective_wr >= 72.0)
         or (effective_wr >= 84.0)
     )
 
+    short_stack_steal = bool(spr is not None and spr <= 5.0)
+    open_raise_thr = (
+        (52.5 if short_stack_steal else 54.5) if n_opp == 1
+        else (38.5 if short_stack_steal else 40.5)
+    )
+
     if can_check is True or to_call == 0:
+        eff_open_raise = (
+            min(thresholds['raise'], open_raise_thr)
+            if (not postflop and prior_aggression == 0)
+            else thresholds['raise']
+        )
         if can_all_in:
             action = "ALL-IN"
+        elif river_one_pair_pot_control and effective_wr < thresholds['raise'] + 4.0:
+            action = "CHECK"
         elif effective_wr >= thresholds['raise_fort'] and made_hand_ok:
             action = "RAISE FORT"
-        elif effective_wr >= thresholds['raise']:
+        elif effective_wr >= eff_open_raise:
             action = "RAISE"
         else:
             action = "CHECK"
@@ -1119,9 +1189,25 @@ def recommend_poker_decision(
 
         eff_call = round(pot_odds + call_margin, 1)
         if not postflop:
-            eff_raise = max(eff_call + 4.0, fair_eq + 6.0 + 4.0 * min(2, n_opp - 1))
+            eff_raise = max(eff_call + 10.0, fair_eq + 10.0 + 4.0 * min(2, n_opp - 1))
         else:
             eff_raise = max(eff_call + 18.0, 58.0 if n_opp == 1 else max(46.0, fair_eq + 16.0))
+
+        if is_unraised_blinds and not call_is_all_in:
+            if n_opp >= 2:
+                if risk_profile == 'prudent':
+                    eff_call = round(max(fair_eq + 3.5, pot_odds - 3.0), 1)
+                eff_raise = min(eff_raise, open_raise_thr)
+            else:
+                if risk_profile == 'prudent':
+                    eff_call = max(eff_call, 42.0)
+                eff_raise = min(eff_raise, open_raise_thr)
+        elif not postflop and n_opp == 1 and risk_profile == 'prudent' and not call_is_all_in:
+            eff_call = max(eff_call, 39.0)
+
+        if not postflop and faced_raise_on_street:
+            eff_raise = max(eff_raise, 64.0 if n_opp == 1 else 54.0)
+
         eff_raise_fort = min(95.0, eff_raise + 14.0)
 
         if call_is_all_in:
@@ -1136,6 +1222,20 @@ def recommend_poker_decision(
             action = "CALL"
         else:
             action = "FOLD"
+
+        is_ak = (
+            not postflop
+            and {norm_hole[0][0], norm_hole[1][0]} == {'A', 'K'}
+        )
+        if (
+            not postflop
+            and faced_raise_on_street
+            and action in ('RAISE', 'RAISE FORT')
+            and not is_premium_pair
+            and not is_ak
+            and effective_wr < (68.0 if n_opp == 1 else 58.0)
+        ):
+            action = "CALL" if effective_wr >= eff_call else "FOLD"
 
         if (
             action in ('RAISE', 'RAISE FORT')
@@ -1172,16 +1272,20 @@ def recommend_poker_decision(
         if category in (4, 7, 8):
             action = "RAISE"
 
+    tc = to_call if (can_check is False and to_call is not None and to_call > 0) else 0
+    est_pot_cost = (tc + effective_pot + tc) if effective_pot is not None else None
+    est_half_cost = (tc + 0.5 * (effective_pot + tc)) if effective_pot is not None else None
+    half_stack_limit = 0.55 if tc > 0 else 0.65
     recommended_preset = None
     if action == 'RAISE FORT':
-        if effective_pot is None or p_stack is None or effective_pot < 0.65 * p_stack:
+        if est_pot_cost is None or p_stack is None or est_pot_cost < 0.65 * p_stack:
             recommended_preset = 'size_pot'
-        elif 0.5 * effective_pot < 0.65 * p_stack:
+        elif est_half_cost < half_stack_limit * p_stack:
             recommended_preset = 'size_half'
         else:
             recommended_preset = 'size_min'
     elif action == 'RAISE':
-        if effective_pot is None or p_stack is None or 0.5 * effective_pot < 0.65 * p_stack:
+        if est_half_cost is None or p_stack is None or est_half_cost < half_stack_limit * p_stack:
             recommended_preset = 'size_half'
         else:
             recommended_preset = 'size_min'

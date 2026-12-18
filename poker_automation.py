@@ -13,6 +13,7 @@ from blackjack_automation import (
     humanized_move_and_wait,
     is_corner_failsafe,
     is_escape_pressed,
+    pick_click_point,
     point_in_any_rect,
 )
 
@@ -124,7 +125,10 @@ class PokerAutomator:
             return False, "Bouton introuvable"
         if not button_info.get('enabled', True):
             return False, f"Bouton '{button_info.get('label', '?')}' désactivé"
-        cx, cy = button_info['center']
+        pt = pick_click_point(button_info, randomize=self.random_mouse_move)
+        if pt is None:
+            return False, "Bouton introuvable"
+        cx, cy = pt
         ok, msg = self.click_point(
             cx,
             cy,

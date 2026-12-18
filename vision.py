@@ -2073,15 +2073,53 @@ def parse_player_stack(ocr_items, conf_threshold: float = 0.45) -> int | None:
     return max(amounts) if amounts else None
 
 
-def parse_opponent_stacks(ocr_items, conf_threshold: float = 0.45) -> list[int]:
-    """Extrait la liste des tapis adverses détectés par OCR."""
+def _has_green_coin_left(
+    hsv_arr: np.ndarray,
+    box,
+    scale_x: float = 1.0,
+    scale_y: float | None = None,
+) -> bool:
+    """Détecte la pastille verte à gauche d'une mise posée sur le tapis."""
+    if hsv_arr is None or not box or len(box) < 4:
+        return False
+    sx = max(0.1, float(scale_x))
+    sy = sx if scale_y is None else max(0.1, float(scale_y))
+    h, w = hsv_arr.shape[:2]
+    xs = [float(pt[0]) / sx for pt in box]
+    ys = [float(pt[1]) / sy for pt in box]
+    x0, y0, y1 = int(round(min(xs))), int(round(min(ys))), int(round(max(ys)))
+    bh = max(1, y1 - y0)
+    lx0 = max(0, x0 - int(2.2 * bh) - 6)
+    lx1 = max(0, min(w, x0))
+    ly0 = max(0, y0 - 4)
+    ly1 = min(h, y1 + 4)
+    if lx1 - lx0 < 4 or ly1 - ly0 < 4:
+        return False
+    patch = hsv_arr[ly0:ly1, lx0:lx1]
+    green_mask = (
+        (patch[:, :, 0] >= 42)
+        & (patch[:, :, 0] <= 92)
+        & (patch[:, :, 1] >= 80)
+        & (patch[:, :, 2] >= 90)
+    )
+    return float(np.mean(green_mask)) >= 0.06
+
+
+def parse_opponent_stacks(
+    ocr_items,
+    conf_threshold: float = 0.45,
+    hsv_arr: np.ndarray | None = None,
+    scale: float = 1.0,
+    scale_y: float | None = None,
+) -> list[int]:
+    """Extrait la liste des tapis adverses détectés par OCR (en ignorant les mises vertes sur le tapis)."""
     if not ocr_items:
         return []
     stacks: list[int] = []
     for item in ocr_items:
         if not item or len(item) < 3:
             continue
-        txt, score = str(item[1]).strip(), item[2]
+        box, txt, score = item[0], str(item[1]).strip(), item[2]
         try:
             if float(score) < conf_threshold:
                 continue
@@ -2092,6 +2130,8 @@ def parse_opponent_stacks(ocr_items, conf_threshold: float = 0.45) -> list[int]:
             continue
         amt = parse_chip_amount(txt)
         if amt is not None and amt >= 10:
+            if hsv_arr is not None and _has_green_coin_left(hsv_arr, box, scale_x=scale, scale_y=scale_y):
+                continue
             stacks.append(amt)
     return stacks
 
@@ -2425,6 +2465,7 @@ class PokerVisionDetector:
         self._hand_sig: tuple | None = None
         self._hand_board_len: int = 0
         self._pending_pot_drop: tuple[int, int] | None = None
+        self._pending_pot_spike: tuple[int, int] | None = None
         self._last_conf: float = 0.0
         self._last_buttons: dict[str, dict] = {}
         self._last_is_my_turn: bool = False
@@ -2454,6 +2495,7 @@ class PokerVisionDetector:
         self._hand_sig = None
         self._hand_board_len = 0
         self._pending_pot_drop = None
+        self._pending_pot_spike = None
         self._last_conf = 0.0
         self._last_buttons = {}
         self._last_is_my_turn = False
@@ -2490,6 +2532,7 @@ class PokerVisionDetector:
             self._hand_sig = hand_sig
             self._hand_board_len = len(board_cards)
             self._pending_pot_drop = None
+            self._pending_pot_spike = None
         else:
             self._hand_board_len = max(self._hand_board_len, len(board_cards))
 
@@ -2502,6 +2545,21 @@ class PokerVisionDetector:
 
         if raw_pot is None:
             return self._last_pot
+
+        if self._last_pot is not None and visible_stacks >= 100:
+            max_credible = self._last_pot + max(visible_stacks, 500)
+            if raw_pot > max_credible:
+                if self._pending_pot_spike is not None and self._pending_pot_spike[0] == raw_pot:
+                    count = self._pending_pot_spike[1] + 1
+                else:
+                    count = 1
+                self._pending_pot_spike = (raw_pot, count)
+                if count >= 2:
+                    self._pending_pot_spike = None
+                    self._pending_pot_drop = None
+                    return raw_pot
+                return self._last_pot
+        self._pending_pot_spike = None
 
         if self._last_pot is not None and raw_pot < self._last_pot:
             if self._pending_pot_drop is not None and self._pending_pot_drop[0] == raw_pot:
@@ -2913,7 +2971,9 @@ class PokerVisionDetector:
                 if sw < 10 or sh < 10:
                     continue
                 scale = min(2.0, 620.0 / max(sh, sw))
+                hsv_sub = cv2.cvtColor(sub_arr, cv2.COLOR_RGB2HSV)
                 ocr_res = []
+                used_scale = 1.0
                 if scale > 1.05:
                     up = cv2.resize(
                         sub_arr,
@@ -2921,14 +2981,28 @@ class PokerVisionDetector:
                         interpolation=cv2.INTER_CUBIC,
                     )
                     ocr_res, _ = get_shared_ocr()(up)
+                    used_scale = scale
                 else:
                     ocr_res, _ = get_shared_ocr()(sub_arr)
-                stacks.extend(parse_opponent_stacks(ocr_res or [], conf_threshold=self.ocr_conf_threshold))
+                stacks.extend(
+                    parse_opponent_stacks(
+                        ocr_res or [],
+                        conf_threshold=self.ocr_conf_threshold,
+                        hsv_arr=hsv_sub,
+                        scale=used_scale,
+                    )
+                )
             return stacks
 
+        hsv_arr = cv2.cvtColor(arr, cv2.COLOR_RGB2HSV)
+        work_arr = preprocess_ui_crop(arr)
+        ocr_res, _ = get_shared_ocr()(work_arr)
         return parse_opponent_stacks(
-            self._run_ui_ocr(Image.fromarray(arr)),
+            ocr_res or [],
             conf_threshold=self.ocr_conf_threshold,
+            hsv_arr=hsv_arr,
+            scale=work_arr.shape[1] / float(w),
+            scale_y=work_arr.shape[0] / float(h),
         )
 
     def analyze_screenshot(self, full_img: Image.Image, zones: dict, force: bool = False) -> dict:

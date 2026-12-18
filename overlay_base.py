@@ -227,20 +227,24 @@ def save_zones_to_file(filepath: str, zones: dict, zone_keys: list[str]) -> None
         pass
 
 
+_LOG_LOCK = threading.Lock()
+
+
 def append_log(log_file: str, line: str, max_lines: int = 500) -> None:
-    """Ajoute une ligne au fichier de log (tronqué à max_lines)."""
-    try:
-        lines: list[str] = []
-        if os.path.exists(log_file):
-            with open(log_file, 'r', encoding='utf-8') as f:
-                lines = f.readlines()
-        lines.append(line)
-        if len(lines) > max_lines:
-            lines = lines[-max_lines:]
-        with open(log_file, 'w', encoding='utf-8') as f:
-            f.writelines(lines)
-    except OSError:
-        pass
+    """Ajoute une ligne au fichier de log de façon thread-safe (tronqué à max_lines)."""
+    with _LOG_LOCK:
+        try:
+            lines: list[str] = []
+            if os.path.exists(log_file):
+                with open(log_file, 'r', encoding='utf-8') as f:
+                    lines = f.readlines()
+            lines.append(line)
+            if len(lines) > max_lines:
+                lines = lines[-max_lines:]
+            with open(log_file, 'w', encoding='utf-8') as f:
+                f.writelines(lines)
+        except OSError:
+            pass
 
 
 # ==============================================================================
