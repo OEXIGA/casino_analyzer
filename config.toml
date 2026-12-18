@@ -9,8 +9,9 @@ scan_interval_ms = 120
 ocr_confidence_threshold = 0.45
 # Seuil minimal de corrélation OpenCV pour valider une enseigne (template matching)
 suit_match_threshold = 0.38
-# Délai d'attente avant chaque clic (ms) et mouvements aléatoires de souris
-pre_click_delay_ms = 2000
+# Délai d'attente aléatoire avant chaque clic (2s à 5s) et mouvements aléatoires de souris
+pre_click_delay_min_ms = 2000
+pre_click_delay_max_ms = 5000
 random_mouse_move = true
 
 [capture]

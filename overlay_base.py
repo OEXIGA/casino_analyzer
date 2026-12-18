@@ -38,6 +38,8 @@ def load_config() -> dict:
         'ocr_confidence_threshold': 0.45,
         'suit_match_threshold': 0.38,
         'pre_click_delay_ms': 2000,
+        'pre_click_delay_min_ms': 2000,
+        'pre_click_delay_max_ms': 5000,
         'random_mouse_move': True,
         'use_mss': True,
         'blackjack': {
@@ -130,11 +132,20 @@ def load_config() -> dict:
             data = tomllib.load(f)
 
         if 'general' in data:
-            cfg['scan_interval_ms'] = int(data['general'].get('scan_interval_ms', cfg['scan_interval_ms']))
-            cfg['ocr_confidence_threshold'] = float(data['general'].get('ocr_confidence_threshold', cfg['ocr_confidence_threshold']))
-            cfg['suit_match_threshold'] = float(data['general'].get('suit_match_threshold', cfg['suit_match_threshold']))
-            cfg['pre_click_delay_ms'] = int(data['general'].get('pre_click_delay_ms', cfg['pre_click_delay_ms']))
-            cfg['random_mouse_move'] = bool(data['general'].get('random_mouse_move', cfg['random_mouse_move']))
+            g = data['general']
+            cfg['scan_interval_ms'] = int(g.get('scan_interval_ms', cfg['scan_interval_ms']))
+            cfg['ocr_confidence_threshold'] = float(g.get('ocr_confidence_threshold', cfg['ocr_confidence_threshold']))
+            cfg['suit_match_threshold'] = float(g.get('suit_match_threshold', cfg['suit_match_threshold']))
+            has_legacy = 'pre_click_delay_ms' in g
+            min_ms = int(g.get('pre_click_delay_min_ms', g.get('pre_click_delay_ms', cfg['pre_click_delay_min_ms'])))
+            max_fallback = min_ms if (has_legacy and 'pre_click_delay_max_ms' not in g) else cfg['pre_click_delay_max_ms']
+            max_ms = int(g.get('pre_click_delay_max_ms', max_fallback))
+            min_ms = max(0, min_ms)
+            max_ms = max(min_ms, max_ms)
+            cfg['pre_click_delay_ms'] = min_ms
+            cfg['pre_click_delay_min_ms'] = min_ms
+            cfg['pre_click_delay_max_ms'] = max_ms
+            cfg['random_mouse_move'] = bool(g.get('random_mouse_move', cfg['random_mouse_move']))
         if 'capture' in data:
             cfg['use_mss'] = bool(data['capture'].get('use_mss', cfg['use_mss']))
         for section in ('blackjack', 'poker', 'draw_poker', 'colors'):

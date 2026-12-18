@@ -36,6 +36,7 @@ class DrawPokerAutomator:
         pre_click_delay_ms: int | None = None,
         random_mouse_move: bool | None = None,
         move_fn=None,
+        pre_click_delay_max_ms: int | None = None,
     ):
         self.click_delay_ms = max(20, int(click_delay_ms))
         self.card_click_delay_ms = max(20, int(card_click_delay_ms))
@@ -54,10 +55,21 @@ class DrawPokerAutomator:
         self._use_os_failsafe = is_live if use_os_failsafe is None else bool(use_os_failsafe)
         if is_live:
             self.pre_click_delay_ms = 2000 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            default_max = 5000 if pre_click_delay_ms is None else self.pre_click_delay_ms
+            self.pre_click_delay_max_ms = (
+                default_max
+                if pre_click_delay_max_ms is None
+                else max(self.pre_click_delay_ms, int(pre_click_delay_max_ms))
+            )
             self.random_mouse_move = True if random_mouse_move is None else bool(random_mouse_move)
             self._move_fn = move_fn
         else:
             self.pre_click_delay_ms = 0 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            self.pre_click_delay_max_ms = (
+                self.pre_click_delay_ms
+                if pre_click_delay_max_ms is None
+                else max(self.pre_click_delay_ms, int(pre_click_delay_max_ms))
+            )
             self.random_mouse_move = (move_fn is not None) if random_mouse_move is None else bool(random_mouse_move)
             self._move_fn = move_fn if move_fn is not None else (
                 self._record_dry_move if self.dry_run else None
@@ -113,7 +125,7 @@ class DrawPokerAutomator:
         if point_in_any_rect(ix, iy, excluded_rects):
             return False, f"Clic refusé sur l'overlay ({ix}, {iy})"
 
-        if self.pre_click_delay_ms > 0 or self.random_mouse_move:
+        if self.pre_click_delay_ms > 0 or self.pre_click_delay_max_ms > 0 or self.random_mouse_move:
             ok, reason = humanized_move_and_wait(
                 ix,
                 iy,
@@ -122,6 +134,7 @@ class DrawPokerAutomator:
                 move_fn=self._move_fn,
                 abort_event=abort_event,
                 use_os_failsafe=self._use_os_failsafe,
+                pre_click_delay_max_ms=self.pre_click_delay_max_ms,
             )
             if not ok:
                 return False, reason

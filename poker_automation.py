@@ -32,6 +32,7 @@ class PokerAutomator:
         pre_click_delay_ms: int | None = None,
         random_mouse_move: bool | None = None,
         move_fn=None,
+        pre_click_delay_max_ms: int | None = None,
     ):
         self.click_delay_ms = max(20, int(click_delay_ms))
         self.preset_delay_ms = max(20, int(preset_delay_ms))
@@ -39,9 +40,20 @@ class PokerAutomator:
         self._use_os_failsafe = (click_fn is None) if use_os_failsafe is None else bool(use_os_failsafe)
         if click_fn is None:
             self.pre_click_delay_ms = 2000 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            default_max = 5000 if pre_click_delay_ms is None else self.pre_click_delay_ms
+            self.pre_click_delay_max_ms = (
+                default_max
+                if pre_click_delay_max_ms is None
+                else max(self.pre_click_delay_ms, int(pre_click_delay_max_ms))
+            )
             self.random_mouse_move = True if random_mouse_move is None else bool(random_mouse_move)
         else:
             self.pre_click_delay_ms = 0 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            self.pre_click_delay_max_ms = (
+                self.pre_click_delay_ms
+                if pre_click_delay_max_ms is None
+                else max(self.pre_click_delay_ms, int(pre_click_delay_max_ms))
+            )
             self.random_mouse_move = (move_fn is not None) if random_mouse_move is None else bool(random_mouse_move)
         self._move_fn = move_fn
 
@@ -89,7 +101,7 @@ class PokerAutomator:
         if point_in_any_rect(ix, iy, excluded_rects):
             return False, f"Clic refusé sur l'overlay ({ix}, {iy})"
 
-        if self.pre_click_delay_ms > 0 or self.random_mouse_move:
+        if self.pre_click_delay_ms > 0 or self.pre_click_delay_max_ms > 0 or self.random_mouse_move:
             ok, reason = humanized_move_and_wait(
                 ix,
                 iy,
@@ -98,6 +110,7 @@ class PokerAutomator:
                 move_fn=self._move_fn,
                 abort_event=abort_event,
                 use_os_failsafe=self._use_os_failsafe,
+                pre_click_delay_max_ms=self.pre_click_delay_max_ms,
             )
             if not ok:
                 return False, reason

@@ -120,15 +120,23 @@ class DrawPokerPopupApp(OverlayApp):
         )
         self.zones = load_zones_from_file(self._zones_file, list(BASE_ZONE_SPECS.keys()))
 
-        pre_click_ms = int(dp_cfg.get('pre_click_delay_ms', self._config.get('pre_click_delay_ms', 2000)))
+        pre_click_min_ms = int(dp_cfg.get(
+            'pre_click_delay_min_ms',
+            dp_cfg.get('pre_click_delay_ms', self._config.get('pre_click_delay_min_ms', 2000)),
+        ))
+        pre_click_max_ms = max(
+            pre_click_min_ms,
+            int(dp_cfg.get('pre_click_delay_max_ms', self._config.get('pre_click_delay_max_ms', 5000))),
+        )
         rand_move = bool(dp_cfg.get('random_mouse_move', self._config.get('random_mouse_move', True)))
         self.session_stats = DrawPokerSessionStats()
         self.automator = DrawPokerAutomator(
             click_delay_ms=int(dp_cfg.get('click_delay_ms', 130)),
             card_click_delay_ms=int(dp_cfg.get('card_click_delay_ms', 110)),
             draw_delay_ms=int(dp_cfg.get('draw_delay_ms', 220)),
-            pre_click_delay_ms=pre_click_ms,
+            pre_click_delay_ms=pre_click_min_ms,
             random_mouse_move=rand_move,
+            pre_click_delay_max_ms=pre_click_max_ms,
         )
 
         self._auto_play = bool(dp_cfg.get('auto_play', False))

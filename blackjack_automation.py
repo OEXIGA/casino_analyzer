@@ -185,38 +185,47 @@ def humanized_move_and_wait(
     abort_event: threading.Event | None = None,
     use_os_failsafe: bool = True,
     delay_jitter_ratio: float = 0.35,
+    pre_click_delay_max_ms: int | None = None,
 ) -> tuple[bool, str]:
     """
-    Effectue un glissement de souris calme et fluide (courbe de Bézier quadratique
-    lisse sans tremblement) hors du coin (0..5, 0..5), avec délai pré-clic variable.
+    Effectue plusieurs mouvements aléatoires de souris (non trop fluides, avec
+    pauses et légers écarts) hors du coin (0..5, 0..5), sur un délai total
+    aléatoire avant de cliquer.
     """
     reason = _check_failsafe_state(abort_event, use_os_failsafe)
     if reason is not None:
         return False, reason
 
     tx, ty = int(round(target_x)), int(round(target_y))
-    base_sec = max(0.0, float(pre_click_delay_ms) / 1000.0)
-    if not random_mouse_move and base_sec <= 0.0:
+    lo_sec = max(0.0, float(pre_click_delay_ms) / 1000.0)
+    hi_sec = (
+        max(lo_sec, float(pre_click_delay_max_ms) / 1000.0)
+        if pre_click_delay_max_ms is not None
+        else lo_sec
+    )
+    if not random_mouse_move and lo_sec <= 0.0 and hi_sec <= 0.0:
         return True, ""
 
-    if base_sec > 0.0 and random_mouse_move:
+    if hi_sec > lo_sec:
+        total_sec = random.uniform(lo_sec, hi_sec)
+    elif lo_sec > 0.0 and random_mouse_move and pre_click_delay_max_ms is None:
         jitter = max(0.0, min(0.60, float(delay_jitter_ratio)))
-        total_sec = base_sec * random.uniform(1.0 - jitter, 1.0 + jitter)
+        total_sec = lo_sec * random.uniform(1.0 - jitter, 1.0 + jitter)
     else:
-        total_sec = base_sec
+        total_sec = lo_sec
 
     t_start = time.monotonic()
+    deadline = t_start + total_sec
 
-    def _sleep_chunks(duration_sec: float) -> str | None:
-        rem = max(0.0, float(duration_sec))
-        while rem > 0.0:
+    def _sleep_until(end_time: float) -> str | None:
+        while True:
             err = _check_failsafe_state(abort_event, use_os_failsafe)
             if err is not None:
                 return err
-            chunk = min(0.02, rem)
-            time.sleep(chunk)
-            rem -= chunk
-        return _check_failsafe_state(abort_event, use_os_failsafe)
+            rem = end_time - time.monotonic()
+            if rem <= 0.0:
+                return None
+            time.sleep(min(0.015, rem))
 
     if random_mouse_move:
         mover = move_fn or _native_move_cursor
@@ -234,81 +243,164 @@ def humanized_move_and_wait(
             try:
                 sx, sy = get_cursor_pos()
             except Exception:
-                sx, sy = tx - random.randint(40, 120), ty - random.randint(25, 90)
+                sx, sy = tx - random.randint(50, 140), ty - random.randint(35, 110)
         else:
-            sx = tx - random.randint(40, 120)
-            sy = ty - random.randint(25, 90)
+            sx = tx - random.randint(50, 140)
+            sy = ty - random.randint(35, 110)
         sx, sy = _clamp(sx, sy)
 
-        # 1. Petite pause initiale calme avant d'amorcer le déplacement
+        # 1. Construction de 2 à 4 mouvements aléatoires distincts (+ ajustement proche cible)
+        n_segments = random.randint(2, 4) if total_sec >= 0.5 else 2
+        waypoints: list[tuple[int, int]] = [(sx, sy)]
+        for seg_idx in range(n_segments - 1):
+            px_prev, py_prev = waypoints[-1]
+            progress = (seg_idx + 1) / float(n_segments)
+            cand_x, cand_y = _clamp(
+                px_prev + (tx - px_prev) * 0.5 + random.uniform(-120.0, 120.0),
+                py_prev + (ty - py_prev) * 0.5 + random.uniform(-120.0, 120.0),
+            )
+            direct_d = math.hypot(tx - px_prev, ty - py_prev)
+            for _ in range(8):
+                blend = random.uniform(0.15, 0.85) * (0.6 + 0.4 * progress)
+                ax = px_prev + (tx - px_prev) * blend
+                ay = py_prev + (ty - py_prev) * blend
+                radius = random.uniform(75.0, 220.0)
+                angle = random.uniform(0.0, 2.0 * math.pi)
+                wx, wy = _clamp(ax + math.cos(angle) * radius, ay + math.sin(angle) * radius)
+                d_prev = math.hypot(wx - px_prev, wy - py_prev)
+                d_targ = math.hypot(tx - wx, ty - wy)
+                if d_prev >= 45.0 and d_targ >= 45.0:
+                    if n_segments > 2 or (d_prev + d_targ) >= 1.35 * max(40.0, direct_d):
+                        cand_x, cand_y = wx, wy
+                        break
+                    cand_x, cand_y = wx, wy
+            waypoints.append((cand_x, cand_y))
+
+        if total_sec >= 1.0 and random.random() < 0.5:
+            adj_ang = random.uniform(0.0, 2.0 * math.pi)
+            adj_rad = random.uniform(14.0, 36.0)
+            ax, ay = _clamp(tx + math.cos(adj_ang) * adj_rad, ty + math.sin(adj_ang) * adj_rad)
+            if (ax, ay) != waypoints[-1] and (ax, ay) != (tx, ty):
+                waypoints.append((ax, ay))
+        waypoints.append((tx, ty))
+
+        num_segs = len(waypoints) - 1
+        num_pauses = max(0, num_segs - 1)
         if total_sec > 0.0:
-            err = _sleep_chunks(total_sec * random.uniform(0.12, 0.32))
-            if err is not None:
-                return False, err
-
-        # 2. Une unique courbe de Bézier quadratique douce, sans tremblement
-        dx = float(tx - sx)
-        dy = float(ty - sy)
-        dist = math.hypot(dx, dy)
-        mid_x = 0.5 * (sx + tx)
-        mid_y = 0.5 * (sy + ty)
-
-        if dist >= 8.0:
-            nx, ny = -dy / dist, dx / dist
-            max_arc = max(8.0, min(45.0, dist * 0.18))
-            arc = random.uniform(8.0, max_arc) * random.choice((-1.0, 1.0))
-            cx, cy = _clamp(mid_x + nx * arc, mid_y + ny * arc)
+            initial_pause = total_sec * random.uniform(0.08, 0.16)
+            final_settle = total_sec * random.uniform(0.07, 0.15)
+            active_budget = max(0.25, total_sec - initial_pause - final_settle)
+            pause_ratio = random.uniform(0.34, 0.48) if num_pauses > 0 else 0.0
+            pause_budget = active_budget * pause_ratio
+            move_budget = active_budget - pause_budget
         else:
-            ang = random.uniform(0.0, 2.0 * math.pi)
-            arc = random.uniform(12.0, 26.0)
-            cx, cy = _clamp(mid_x + math.cos(ang) * arc, mid_y + math.sin(ang) * arc)
+            initial_pause = 0.0
+            final_settle = 0.0
+            pause_budget = 0.0
+            move_budget = 0.06
 
-        move_sec = total_sec * random.uniform(0.35, 0.56) if total_sec > 0.0 else 0.18
-        steps = max(30, min(70, int(round(max(move_sec / 0.02, dist / 10.0))))) if total_sec > 0.0 else 18
-        step_sec = move_sec / steps
+        if num_pauses > 0 and pause_budget > 0.0:
+            p_weights = [random.uniform(0.45, 1.55) for _ in range(num_pauses)]
+            p_sum = sum(p_weights)
+            inter_pauses = [pause_budget * (w / p_sum) for w in p_weights]
+        else:
+            inter_pauses = [0.0] * num_pauses
 
-        for s in range(1, steps + 1):
-            err = _check_failsafe_state(abort_event, use_os_failsafe)
+        seg_dists = [
+            math.hypot(waypoints[i + 1][0] - waypoints[i][0], waypoints[i + 1][1] - waypoints[i][1])
+            for i in range(num_segs)
+        ]
+        seg_weights = [
+            math.sqrt(max(20.0, d)) * random.uniform(0.65, 1.45)
+            for d in seg_dists
+        ]
+        sw_sum = sum(seg_weights) or 1.0
+        seg_durations = [move_budget * (w / sw_sum) for w in seg_weights]
+
+        # 2. Petite pause initiale avant le premier mouvement
+        if initial_pause > 0.0:
+            err = _sleep_until(min(t_start + initial_pause, deadline - 0.03))
             if err is not None:
                 return False, err
 
-            u = s / steps
-            e = (u ** 3) * (u * (6.0 * u - 15.0) + 10.0)
-            inv = 1.0 - e
-            bx = inv * inv * sx + 2.0 * inv * e * cx + e * e * tx
-            by = inv * inv * sy + 2.0 * inv * e * cy + e * e * ty
-
-            if s == steps:
-                px, py = tx, ty
+        # 3. Exécution des segments successifs (trajectoire irrégulière et non fluide)
+        last_pos = (sx, sy)
+        for seg_idx in range(num_segs):
+            ax, ay = waypoints[seg_idx]
+            bx, by = waypoints[seg_idx + 1]
+            dx = float(bx - ax)
+            dy = float(by - ay)
+            dist = math.hypot(dx, dy)
+            mid_x = 0.5 * (ax + bx)
+            mid_y = 0.5 * (ay + by)
+            if dist >= 6.0:
+                nx, ny = -dy / dist, dx / dist
+                bend = random.uniform(10.0, min(38.0, max(12.0, dist * 0.24))) * random.choice((-1.0, 1.0))
+                cx, cy = _clamp(mid_x + nx * bend, mid_y + ny * bend)
             else:
-                px, py = _clamp(bx, by)
+                cx, cy = _clamp(mid_x, mid_y)
 
-            try:
-                mover(px, py)
-            except Exception as exc:
-                return False, f"Erreur mouvement souris ({px}, {py}) : {exc}"
+            steps = random.randint(6, 13) if total_sec > 0.0 else 5
+            pace_exp = random.uniform(0.75, 1.45)
+            step_w = [random.uniform(0.35, 2.2) for _ in range(steps)]
+            w_sum = sum(step_w)
+            seg_move_sec = seg_durations[seg_idx]
+            seg_start_t = time.monotonic()
+            cum_w = 0.0
+            is_last_seg = (seg_idx == num_segs - 1)
 
-            err = _sleep_chunks(step_sec)
-            if err is not None:
-                return False, err
+            for s in range(1, steps + 1):
+                err = _check_failsafe_state(abort_event, use_os_failsafe)
+                if err is not None:
+                    return False, err
+
+                u = (s / float(steps)) ** pace_exp
+                inv = 1.0 - u
+                qx = inv * inv * ax + 2.0 * inv * u * cx + u * u * bx
+                qy = inv * inv * ay + 2.0 * inv * u * cy + u * u * by
+
+                if s == steps:
+                    px, py = bx, by
+                else:
+                    wob = 2 if (is_last_seg and s >= steps - 1) else 5
+                    px, py = _clamp(qx + random.randint(-wob, wob), qy + random.randint(-wob, wob))
+
+                try:
+                    mover(px, py)
+                    last_pos = (px, py)
+                except Exception as exc:
+                    return False, f"Erreur mouvement souris ({px}, {py}) : {exc}"
+
+                cum_w += step_w[s - 1]
+                target_t = seg_start_t + seg_move_sec * (cum_w / w_sum)
+                if total_sec > 0.0:
+                    target_t = min(target_t, deadline - 0.025)
+                err = _sleep_until(target_t)
+                if err is not None:
+                    return False, err
+
+            if seg_idx < num_pauses and inter_pauses[seg_idx] > 0.0:
+                pause_end = time.monotonic() + inter_pauses[seg_idx]
+                if total_sec > 0.0:
+                    pause_end = min(pause_end, deadline - 0.03)
+                err = _sleep_until(pause_end)
+                if err is not None:
+                    return False, err
 
         err = _check_failsafe_state(abort_event, use_os_failsafe)
         if err is not None:
             return False, err
-        try:
-            mover(tx, ty)
-        except Exception as exc:
-            return False, f"Erreur mouvement final ({tx}, {ty}) : {exc}"
+        if last_pos != (tx, ty):
+            try:
+                mover(tx, ty)
+            except Exception as exc:
+                return False, f"Erreur mouvement final ({tx}, {ty}) : {exc}"
 
-    # 3. Repos immobile sur la cible jusqu'à la fin du délai aléatoire pré-clic
-    while True:
-        reason = _check_failsafe_state(abort_event, use_os_failsafe)
-        if reason is not None:
-            return False, reason
-        rem = total_sec - (time.monotonic() - t_start)
-        if rem <= 0.0:
-            break
-        time.sleep(min(0.02, rem))
+    # 4. Repos immobile sur la cible jusqu'à la fin du délai aléatoire pré-clic
+    if total_sec > 0.0:
+        err = _sleep_until(deadline)
+        if err is not None:
+            return False, err
 
     return True, ""
 
@@ -384,6 +476,7 @@ class BlackjackAutomator:
         pre_click_delay_ms: int | None = None,
         random_mouse_move: bool | None = None,
         move_fn=None,
+        pre_click_delay_max_ms: int | None = None,
     ):
         self.click_delay_ms = max(20, int(click_delay_ms))
         self.chip_select_delay_ms = max(20, int(chip_select_delay_ms))
@@ -393,9 +486,20 @@ class BlackjackAutomator:
         self._use_os_failsafe = (click_fn is None) if use_os_failsafe is None else bool(use_os_failsafe)
         if click_fn is None:
             self.pre_click_delay_ms = 2000 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            default_max = 5000 if pre_click_delay_ms is None else self.pre_click_delay_ms
+            self.pre_click_delay_max_ms = (
+                default_max
+                if pre_click_delay_max_ms is None
+                else max(self.pre_click_delay_ms, int(pre_click_delay_max_ms))
+            )
             self.random_mouse_move = True if random_mouse_move is None else bool(random_mouse_move)
         else:
             self.pre_click_delay_ms = 0 if pre_click_delay_ms is None else max(0, int(pre_click_delay_ms))
+            self.pre_click_delay_max_ms = (
+                self.pre_click_delay_ms
+                if pre_click_delay_max_ms is None
+                else max(self.pre_click_delay_ms, int(pre_click_delay_max_ms))
+            )
             self.random_mouse_move = (move_fn is not None) if random_mouse_move is None else bool(random_mouse_move)
         self._move_fn = move_fn
 
@@ -443,7 +547,7 @@ class BlackjackAutomator:
         if point_in_any_rect(ix, iy, excluded_rects):
             return False, f"Clic refusé sur l'overlay ({ix}, {iy})"
 
-        if self.pre_click_delay_ms > 0 or self.random_mouse_move:
+        if self.pre_click_delay_ms > 0 or self.pre_click_delay_max_ms > 0 or self.random_mouse_move:
             ok, reason = humanized_move_and_wait(
                 ix,
                 iy,
@@ -452,6 +556,7 @@ class BlackjackAutomator:
                 move_fn=self._move_fn,
                 abort_event=abort_event,
                 use_os_failsafe=self._use_os_failsafe,
+                pre_click_delay_max_ms=self.pre_click_delay_max_ms,
             )
             if not ok:
                 return False, reason
