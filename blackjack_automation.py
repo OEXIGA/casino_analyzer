@@ -186,11 +186,12 @@ def humanized_move_and_wait(
     use_os_failsafe: bool = True,
     delay_jitter_ratio: float = 0.35,
     pre_click_delay_max_ms: int | None = None,
+    fast_mode: bool = False,
 ) -> tuple[bool, str]:
     """
-    Effectue plusieurs mouvements aléatoires de souris (non trop fluides, avec
-    pauses et légers écarts) hors du coin (0..5, 0..5), sur un délai total
-    aléatoire avant de cliquer.
+    Effectue un déplacement de souris fluide (~60-70 FPS) avant clic :
+      - fast_mode=False : 2 à 4 mouvements aléatoires + pauses naturelles sur 2s..5s.
+      - fast_mode=True  : trajet direct fluide (180..420 ms) pour les clics de mise.
     """
     reason = _check_failsafe_state(abort_event, use_os_failsafe)
     if reason is not None:
@@ -206,7 +207,13 @@ def humanized_move_and_wait(
     if not random_mouse_move and lo_sec <= 0.0 and hi_sec <= 0.0:
         return True, ""
 
-    if hi_sec > lo_sec:
+    if fast_mode:
+        if lo_sec > 0.0 or hi_sec > 0.0:
+            cap = hi_sec if hi_sec > 0.0 else lo_sec
+            total_sec = min(cap, random.uniform(0.18, 0.42))
+        else:
+            total_sec = 0.0
+    elif hi_sec > lo_sec:
         total_sec = random.uniform(lo_sec, hi_sec)
     elif lo_sec > 0.0 and random_mouse_move and pre_click_delay_max_ms is None:
         jitter = max(0.0, min(0.60, float(delay_jitter_ratio)))
@@ -225,182 +232,228 @@ def humanized_move_and_wait(
             rem = end_time - time.monotonic()
             if rem <= 0.0:
                 return None
-            time.sleep(min(0.015, rem))
+            time.sleep(min(0.008, rem))
 
-    if random_mouse_move:
-        mover = move_fn or _native_move_cursor
-        sw, sh = _get_screen_size()
-        min_x, min_y = 40, 40
-        max_x, max_y = max(41, sw - 40), max(41, sh - 40)
+    timer_set = False
+    winmm = None
+    if total_sec > 0.0:
+        try:
+            winmm = ctypes.windll.winmm
+            timer_set = (winmm.timeBeginPeriod(1) == 0)
+        except Exception:
+            winmm = None
+            timer_set = False
 
-        def _clamp(px: float, py: float) -> tuple[int, int]:
-            return (
-                max(min_x, min(max_x, int(round(px)))),
-                max(min_y, min(max_y, int(round(py)))),
-            )
+    try:
+        if random_mouse_move:
+            mover = move_fn or _native_move_cursor
+            sw, sh = _get_screen_size()
+            min_x, min_y = 40, 40
+            max_x, max_y = max(41, sw - 40), max(41, sh - 40)
 
-        if move_fn is None:
-            try:
-                sx, sy = get_cursor_pos()
-            except Exception:
-                sx, sy = tx - random.randint(50, 140), ty - random.randint(35, 110)
-        else:
-            sx = tx - random.randint(50, 140)
-            sy = ty - random.randint(35, 110)
-        sx, sy = _clamp(sx, sy)
+            def _clamp(px: float, py: float) -> tuple[int, int]:
+                return (
+                    max(min_x, min(max_x, int(round(px)))),
+                    max(min_y, min(max_y, int(round(py)))),
+                )
 
-        # 1. Construction de 2 à 4 mouvements aléatoires distincts (+ ajustement proche cible)
-        n_segments = random.randint(2, 4) if total_sec >= 0.5 else 2
-        waypoints: list[tuple[int, int]] = [(sx, sy)]
-        for seg_idx in range(n_segments - 1):
-            px_prev, py_prev = waypoints[-1]
-            progress = (seg_idx + 1) / float(n_segments)
-            cand_x, cand_y = _clamp(
-                px_prev + (tx - px_prev) * 0.5 + random.uniform(-120.0, 120.0),
-                py_prev + (ty - py_prev) * 0.5 + random.uniform(-120.0, 120.0),
-            )
-            direct_d = math.hypot(tx - px_prev, ty - py_prev)
-            for _ in range(8):
-                blend = random.uniform(0.15, 0.85) * (0.6 + 0.4 * progress)
-                ax = px_prev + (tx - px_prev) * blend
-                ay = py_prev + (ty - py_prev) * blend
-                radius = random.uniform(75.0, 220.0)
-                angle = random.uniform(0.0, 2.0 * math.pi)
-                wx, wy = _clamp(ax + math.cos(angle) * radius, ay + math.sin(angle) * radius)
-                d_prev = math.hypot(wx - px_prev, wy - py_prev)
-                d_targ = math.hypot(tx - wx, ty - wy)
-                if d_prev >= 45.0 and d_targ >= 45.0:
-                    if n_segments > 2 or (d_prev + d_targ) >= 1.35 * max(40.0, direct_d):
-                        cand_x, cand_y = wx, wy
-                        break
-                    cand_x, cand_y = wx, wy
-            waypoints.append((cand_x, cand_y))
+            if move_fn is None:
+                try:
+                    sx, sy = get_cursor_pos()
+                except Exception:
+                    sx, sy = tx - random.randint(50, 140), ty - random.randint(35, 110)
+            else:
+                sx = tx - random.randint(50, 140)
+                sy = ty - random.randint(35, 110)
+            sx, sy = _clamp(sx, sy)
 
-        if total_sec >= 1.0 and random.random() < 0.5:
-            adj_ang = random.uniform(0.0, 2.0 * math.pi)
-            adj_rad = random.uniform(14.0, 36.0)
-            ax, ay = _clamp(tx + math.cos(adj_ang) * adj_rad, ty + math.sin(adj_ang) * adj_rad)
-            if (ax, ay) != waypoints[-1] and (ax, ay) != (tx, ty):
-                waypoints.append((ax, ay))
-        waypoints.append((tx, ty))
+            # 1. Construction des points de passage (direct si fast_mode, sinon 2 à 4 mouvements)
+            waypoints: list[tuple[int, int]] = [(sx, sy)]
+            if not fast_mode:
+                n_segments = random.randint(2, 4) if total_sec >= 0.5 else 2
+                for seg_idx in range(n_segments - 1):
+                    px_prev, py_prev = waypoints[-1]
+                    progress = (seg_idx + 1) / float(n_segments)
+                    cand_x, cand_y = _clamp(
+                        px_prev + (tx - px_prev) * 0.5 + random.uniform(-120.0, 120.0),
+                        py_prev + (ty - py_prev) * 0.5 + random.uniform(-120.0, 120.0),
+                    )
+                    direct_d = math.hypot(tx - px_prev, ty - py_prev)
+                    for _ in range(8):
+                        blend = random.uniform(0.15, 0.85) * (0.6 + 0.4 * progress)
+                        ax = px_prev + (tx - px_prev) * blend
+                        ay = py_prev + (ty - py_prev) * blend
+                        radius = random.uniform(75.0, 220.0)
+                        angle = random.uniform(0.0, 2.0 * math.pi)
+                        wx, wy = _clamp(ax + math.cos(angle) * radius, ay + math.sin(angle) * radius)
+                        d_prev = math.hypot(wx - px_prev, wy - py_prev)
+                        d_targ = math.hypot(tx - wx, ty - wy)
+                        if d_prev >= 45.0 and d_targ >= 45.0:
+                            if n_segments > 2 or (d_prev + d_targ) >= 1.35 * max(40.0, direct_d):
+                                cand_x, cand_y = wx, wy
+                                break
+                            cand_x, cand_y = wx, wy
+                    waypoints.append((cand_x, cand_y))
 
-        num_segs = len(waypoints) - 1
-        num_pauses = max(0, num_segs - 1)
-        if total_sec > 0.0:
-            initial_pause = total_sec * random.uniform(0.08, 0.16)
-            final_settle = total_sec * random.uniform(0.07, 0.15)
-            active_budget = max(0.25, total_sec - initial_pause - final_settle)
-            pause_ratio = random.uniform(0.34, 0.48) if num_pauses > 0 else 0.0
-            pause_budget = active_budget * pause_ratio
-            move_budget = active_budget - pause_budget
-        else:
-            initial_pause = 0.0
-            final_settle = 0.0
-            pause_budget = 0.0
-            move_budget = 0.06
+                if total_sec >= 1.0 and random.random() < 0.5:
+                    adj_ang = random.uniform(0.0, 2.0 * math.pi)
+                    adj_rad = random.uniform(14.0, 36.0)
+                    ax, ay = _clamp(tx + math.cos(adj_ang) * adj_rad, ty + math.sin(adj_ang) * adj_rad)
+                    if (ax, ay) != waypoints[-1] and (ax, ay) != (tx, ty):
+                        waypoints.append((ax, ay))
+            waypoints.append((tx, ty))
 
-        if num_pauses > 0 and pause_budget > 0.0:
-            p_weights = [random.uniform(0.45, 1.55) for _ in range(num_pauses)]
-            p_sum = sum(p_weights)
-            inter_pauses = [pause_budget * (w / p_sum) for w in p_weights]
-        else:
-            inter_pauses = [0.0] * num_pauses
+            num_segs = len(waypoints) - 1
+            num_pauses = max(0, num_segs - 1)
+            seg_dists = [
+                math.hypot(waypoints[i + 1][0] - waypoints[i][0], waypoints[i + 1][1] - waypoints[i][1])
+                for i in range(num_segs)
+            ]
 
-        seg_dists = [
-            math.hypot(waypoints[i + 1][0] - waypoints[i][0], waypoints[i + 1][1] - waypoints[i][1])
-            for i in range(num_segs)
-        ]
-        seg_weights = [
-            math.sqrt(max(20.0, d)) * random.uniform(0.65, 1.45)
-            for d in seg_dists
-        ]
-        sw_sum = sum(seg_weights) or 1.0
-        seg_durations = [move_budget * (w / sw_sum) for w in seg_weights]
+            if total_sec > 0.0:
+                if fast_mode:
+                    initial_pause = 0.0
+                    final_settle = total_sec * random.uniform(0.08, 0.18)
+                    seg_durations = [max(0.08, total_sec - final_settle)]
+                    pause_budget = 0.0
+                else:
+                    initial_pause = total_sec * random.uniform(0.08, 0.16)
+                    final_settle = total_sec * random.uniform(0.06, 0.14)
+                    active_budget = max(0.30, total_sec - initial_pause - final_settle)
+                    raw_seg_durs = [
+                        random.uniform(0.10, 0.18)
+                        if d < 45.0
+                        else max(0.16, min(0.44, 0.14 + (d / 650.0) * random.uniform(0.75, 1.30)))
+                        for d in seg_dists
+                    ]
+                    raw_sum = sum(raw_seg_durs) or 1.0
+                    max_move_budget = active_budget * 0.58
+                    if raw_sum > max_move_budget:
+                        scale = max_move_budget / raw_sum
+                        seg_durations = [dur * scale for dur in raw_seg_durs]
+                    else:
+                        seg_durations = raw_seg_durs
+                    pause_budget = max(0.0, active_budget - sum(seg_durations))
+            else:
+                initial_pause = 0.0
+                seg_durations = [0.05 / float(max(1, num_segs))] * num_segs
+                pause_budget = 0.0
 
-        # 2. Petite pause initiale avant le premier mouvement
-        if initial_pause > 0.0:
-            err = _sleep_until(min(t_start + initial_pause, deadline - 0.03))
+            if num_pauses > 0 and pause_budget > 0.0:
+                p_weights = [random.uniform(0.45, 1.55) for _ in range(num_pauses)]
+                p_sum = sum(p_weights)
+                inter_pauses = [pause_budget * (w / p_sum) for w in p_weights]
+            else:
+                inter_pauses = [0.0] * num_pauses
+
+            # 2. Petite pause initiale avant le premier mouvement
+            if initial_pause > 0.0:
+                err = _sleep_until(min(t_start + initial_pause, deadline - 0.02))
+                if err is not None:
+                    return False, err
+
+            # 3. Exécution fluide (~60-70 FPS) de chaque mouvement avec pauses entre segments
+            last_pos = (sx, sy)
+            for seg_idx in range(num_segs):
+                ax, ay = waypoints[seg_idx]
+                bx, by = waypoints[seg_idx + 1]
+                dx = float(bx - ax)
+                dy = float(by - ay)
+                dist = math.hypot(dx, dy)
+                if dist >= 6.0:
+                    nx, ny = -dy / dist, dx / dist
+                    t1 = random.uniform(0.22, 0.42)
+                    t2 = random.uniform(0.58, 0.78)
+                    bend_cap = min(24.0, max(6.0, dist * 0.14)) if fast_mode else min(45.0, max(12.0, dist * 0.26))
+                    bend_cap2 = min(20.0, max(6.0, dist * 0.12)) if fast_mode else min(42.0, max(10.0, dist * 0.24))
+                    b1 = random.uniform(4.0 if fast_mode else 10.0, bend_cap) * random.choice((-1.0, 1.0))
+                    b2 = random.uniform(4.0 if fast_mode else 8.0, bend_cap2) * random.choice((-1.0, 1.0))
+                    c1x, c1y = _clamp(ax + dx * t1 + nx * b1, ay + dy * t1 + ny * b1)
+                    c2x, c2y = _clamp(ax + dx * t2 + nx * b2, ay + dy * t2 + ny * b2)
+                else:
+                    nx, ny = 0.0, 0.0
+                    c1x, c1y = _clamp(ax + dx * 0.33, ay + dy * 0.33)
+                    c2x, c2y = _clamp(ax + dx * 0.67, ay + dy * 0.67)
+
+                seg_move_sec = seg_durations[seg_idx]
+                if total_sec > 0.0:
+                    if fast_mode:
+                        steps = max(10, min(28, int(round(seg_move_sec / 0.014))))
+                    else:
+                        steps = max(14, min(42, int(round(seg_move_sec / 0.014))))
+                else:
+                    steps = 6
+                pace_a = random.uniform(1.6, 2.3)
+                pace_b = random.uniform(1.9, 2.8)
+                drift_amp = random.uniform(0.5, 2.0) if fast_mode else random.uniform(1.5, 4.5)
+                drift_freq = random.uniform(1.5, 2.8)
+                drift_phase = random.uniform(0.0, 2.0 * math.pi)
+                seg_start_t = time.monotonic()
+
+                for s in range(1, steps + 1):
+                    err = _check_failsafe_state(abort_event, use_os_failsafe)
+                    if err is not None:
+                        return False, err
+
+                    u = s / float(steps)
+                    if s == steps:
+                        px, py = bx, by
+                    else:
+                        ua = u ** pace_a
+                        ub = (1.0 - u) ** pace_b
+                        e = ua / (ua + ub)
+                        inv = 1.0 - e
+                        inv2 = inv * inv
+                        e2 = e * e
+                        qx = inv2 * inv * ax + 3.0 * inv2 * e * c1x + 3.0 * inv * e2 * c2x + e2 * e * bx
+                        qy = inv2 * inv * ay + 3.0 * inv2 * e * c1y + 3.0 * inv * e2 * c2y + e2 * e * by
+                        if dist >= 6.0:
+                            drift = math.sin(math.pi * u * drift_freq + drift_phase) * drift_amp * math.sin(math.pi * u)
+                            qx += nx * drift
+                            qy += ny * drift
+                        px, py = _clamp(qx, qy)
+
+                    try:
+                        mover(px, py)
+                        last_pos = (px, py)
+                    except Exception as exc:
+                        return False, f"Erreur mouvement souris ({px}, {py}) : {exc}"
+
+                    target_t = seg_start_t + seg_move_sec * u
+                    if total_sec > 0.0:
+                        target_t = min(target_t, deadline - 0.02)
+                    err = _sleep_until(target_t)
+                    if err is not None:
+                        return False, err
+
+                if seg_idx < num_pauses and inter_pauses[seg_idx] > 0.0:
+                    pause_end = time.monotonic() + inter_pauses[seg_idx]
+                    if total_sec > 0.0:
+                        pause_end = min(pause_end, deadline - 0.02)
+                    err = _sleep_until(pause_end)
+                    if err is not None:
+                        return False, err
+
+            err = _check_failsafe_state(abort_event, use_os_failsafe)
             if err is not None:
                 return False, err
-
-        # 3. Exécution des segments successifs (trajectoire irrégulière et non fluide)
-        last_pos = (sx, sy)
-        for seg_idx in range(num_segs):
-            ax, ay = waypoints[seg_idx]
-            bx, by = waypoints[seg_idx + 1]
-            dx = float(bx - ax)
-            dy = float(by - ay)
-            dist = math.hypot(dx, dy)
-            mid_x = 0.5 * (ax + bx)
-            mid_y = 0.5 * (ay + by)
-            if dist >= 6.0:
-                nx, ny = -dy / dist, dx / dist
-                bend = random.uniform(10.0, min(38.0, max(12.0, dist * 0.24))) * random.choice((-1.0, 1.0))
-                cx, cy = _clamp(mid_x + nx * bend, mid_y + ny * bend)
-            else:
-                cx, cy = _clamp(mid_x, mid_y)
-
-            steps = random.randint(6, 13) if total_sec > 0.0 else 5
-            pace_exp = random.uniform(0.75, 1.45)
-            step_w = [random.uniform(0.35, 2.2) for _ in range(steps)]
-            w_sum = sum(step_w)
-            seg_move_sec = seg_durations[seg_idx]
-            seg_start_t = time.monotonic()
-            cum_w = 0.0
-            is_last_seg = (seg_idx == num_segs - 1)
-
-            for s in range(1, steps + 1):
-                err = _check_failsafe_state(abort_event, use_os_failsafe)
-                if err is not None:
-                    return False, err
-
-                u = (s / float(steps)) ** pace_exp
-                inv = 1.0 - u
-                qx = inv * inv * ax + 2.0 * inv * u * cx + u * u * bx
-                qy = inv * inv * ay + 2.0 * inv * u * cy + u * u * by
-
-                if s == steps:
-                    px, py = bx, by
-                else:
-                    wob = 2 if (is_last_seg and s >= steps - 1) else 5
-                    px, py = _clamp(qx + random.randint(-wob, wob), qy + random.randint(-wob, wob))
-
+            if last_pos != (tx, ty):
                 try:
-                    mover(px, py)
-                    last_pos = (px, py)
+                    mover(tx, ty)
                 except Exception as exc:
-                    return False, f"Erreur mouvement souris ({px}, {py}) : {exc}"
+                    return False, f"Erreur mouvement final ({tx}, {ty}) : {exc}"
 
-                cum_w += step_w[s - 1]
-                target_t = seg_start_t + seg_move_sec * (cum_w / w_sum)
-                if total_sec > 0.0:
-                    target_t = min(target_t, deadline - 0.025)
-                err = _sleep_until(target_t)
-                if err is not None:
-                    return False, err
-
-            if seg_idx < num_pauses and inter_pauses[seg_idx] > 0.0:
-                pause_end = time.monotonic() + inter_pauses[seg_idx]
-                if total_sec > 0.0:
-                    pause_end = min(pause_end, deadline - 0.03)
-                err = _sleep_until(pause_end)
-                if err is not None:
-                    return False, err
-
-        err = _check_failsafe_state(abort_event, use_os_failsafe)
-        if err is not None:
-            return False, err
-        if last_pos != (tx, ty):
+        # 4. Repos immobile sur la cible jusqu'à la fin du délai aléatoire pré-clic
+        if total_sec > 0.0:
+            err = _sleep_until(deadline)
+            if err is not None:
+                return False, err
+    finally:
+        if timer_set and winmm is not None:
             try:
-                mover(tx, ty)
-            except Exception as exc:
-                return False, f"Erreur mouvement final ({tx}, {ty}) : {exc}"
-
-    # 4. Repos immobile sur la cible jusqu'à la fin du délai aléatoire pré-clic
-    if total_sec > 0.0:
-        err = _sleep_until(deadline)
-        if err is not None:
-            return False, err
+                winmm.timeEndPeriod(1)
+            except Exception:
+                pass
 
     return True, ""
 
@@ -535,6 +588,7 @@ class BlackjackAutomator:
         excluded_rects: list[tuple[int, int, int, int]] | tuple[tuple[int, int, int, int], ...] = (),
         abort_event: threading.Event | None = None,
         wait_ms: int | None = None,
+        fast_mode: bool = False,
     ) -> tuple[bool, str]:
         """Clique en (x, y) après vérification des garde-fous et des zones exclues."""
         reason = self._check_abort(abort_event)
@@ -557,6 +611,7 @@ class BlackjackAutomator:
                 abort_event=abort_event,
                 use_os_failsafe=self._use_os_failsafe,
                 pre_click_delay_max_ms=self.pre_click_delay_max_ms,
+                fast_mode=fast_mode,
             )
             if not ok:
                 return False, reason
@@ -578,6 +633,7 @@ class BlackjackAutomator:
         excluded_rects: list[tuple[int, int, int, int]] | tuple[tuple[int, int, int, int], ...] = (),
         abort_event: threading.Event | None = None,
         wait_ms: int | None = None,
+        fast_mode: bool = False,
     ) -> tuple[bool, str]:
         """Clique au centre d'un bouton détecté."""
         if not button_info or not button_info.get('center'):
@@ -588,7 +644,14 @@ class BlackjackAutomator:
         if pt is None:
             return False, "Bouton introuvable"
         cx, cy = pt
-        ok, msg = self.click_point(cx, cy, excluded_rects=excluded_rects, abort_event=abort_event, wait_ms=wait_ms)
+        ok, msg = self.click_point(
+            cx,
+            cy,
+            excluded_rects=excluded_rects,
+            abort_event=abort_event,
+            wait_ms=wait_ms,
+            fast_mode=fast_mode,
+        )
         if not ok:
             return False, msg
         return True, f"Bouton '{button_info.get('label', '?')}' cliqué"
@@ -645,6 +708,7 @@ class BlackjackAutomator:
                 excluded_rects=excluded_rects,
                 abort_event=abort_event,
                 wait_ms=self.clear_delay_ms,
+                fast_mode=True,
             )
             if not ok:
                 return False, msg
@@ -666,6 +730,7 @@ class BlackjackAutomator:
                 excluded_rects=excluded_rects,
                 abort_event=abort_event,
                 wait_ms=self.chip_select_delay_ms,
+                fast_mode=True,
             )
             if not ok:
                 return False, msg
@@ -681,6 +746,7 @@ class BlackjackAutomator:
                     excluded_rects=excluded_rects,
                     abort_event=abort_event,
                     wait_ms=self.chip_place_delay_ms,
+                    fast_mode=True,
                 )
                 if not ok:
                     return False, msg
@@ -702,6 +768,7 @@ class BlackjackAutomator:
         abort_event: threading.Event | None = None,
     ) -> tuple[bool, str]:
         """Place la mise cible puis clique sur le bouton Distribuer."""
+        placed_new_chips = int(current_bet or 0) != int(target_bet)
         ok, bet_msg = self.place_bet(
             target_bet=target_bet,
             current_bet=current_bet,
@@ -729,6 +796,7 @@ class BlackjackAutomator:
             dy,
             excluded_rects=excluded_rects,
             abort_event=abort_event,
+            fast_mode=placed_new_chips,
         )
         if not deal_ok:
             return False, f"{bet_msg} ; échec Distribuer : {deal_msg}"

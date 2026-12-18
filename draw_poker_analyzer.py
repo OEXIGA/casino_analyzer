@@ -29,6 +29,7 @@ from overlay_base import (
     OverlayApp,
     append_log,
     build_zone_specs,
+    check_session_limits,
     load_config,
     load_zones_from_file,
     save_zones_to_file,
@@ -90,6 +91,8 @@ class DrawPokerPopupApp(OverlayApp):
             BASE_DIR, dp_cfg.get('capture_zones_file', 'draw_poker_capture_zones.json')
         )
         self._paytable = build_paytable({k: dp_cfg[k] for k in PAYTABLE_KEYS if k in dp_cfg})
+        self._default_stop_loss = abs(int(dp_cfg.get('stop_loss', 0)))
+        self._default_take_profit = max(0, int(dp_cfg.get('take_profit', 0)))
 
         action_colors = {
             'KEEP_ALL': colors.get('keep_all', '#15803d'),
@@ -130,6 +133,8 @@ class DrawPokerPopupApp(OverlayApp):
         )
         rand_move = bool(dp_cfg.get('random_mouse_move', self._config.get('random_mouse_move', True)))
         self.session_stats = DrawPokerSessionStats()
+        self.stop_loss_var = tk.IntVar(value=self._default_stop_loss)
+        self.take_profit_var = tk.IntVar(value=self._default_take_profit)
         self.automator = DrawPokerAutomator(
             click_delay_ms=int(dp_cfg.get('click_delay_ms', 130)),
             card_click_delay_ms=int(dp_cfg.get('card_click_delay_ms', 110)),
@@ -295,6 +300,47 @@ class DrawPokerPopupApp(OverlayApp):
         )
         self.auto_status_label.pack(fill=tk.X)
 
+        self.limits_frame = tk.Frame(self.box, bg=bg)
+        self.limits_frame.pack(fill=tk.X, padx=10, pady=(0, 2))
+        self._sl_lbl = tk.Label(self.limits_frame, text="SL:", font=('Segoe UI', 8), fg='#94a3b8', bg=bg)
+        self._sl_lbl.pack(side=tk.LEFT, padx=(0, 2))
+        self.stop_loss_spin = tk.Spinbox(
+            self.limits_frame,
+            from_=0,
+            to=100000,
+            increment=25,
+            textvariable=self.stop_loss_var,
+            width=5,
+            font=('Segoe UI', 8),
+            bg='#0f172a',
+            fg='#fca5a5',
+            buttonbackground='#334155',
+            insertbackground='white',
+            bd=0,
+        )
+        self.stop_loss_spin.pack(side=tk.LEFT, padx=(0, 6))
+        self._tp_lbl = tk.Label(self.limits_frame, text="TP:", font=('Segoe UI', 8), fg='#94a3b8', bg=bg)
+        self._tp_lbl.pack(side=tk.LEFT, padx=(0, 2))
+        self.take_profit_spin = tk.Spinbox(
+            self.limits_frame,
+            from_=0,
+            to=100000,
+            increment=25,
+            textvariable=self.take_profit_var,
+            width=5,
+            font=('Segoe UI', 8),
+            bg='#0f172a',
+            fg='#86efac',
+            buttonbackground='#334155',
+            insertbackground='white',
+            bd=0,
+        )
+        self.take_profit_spin.pack(side=tk.LEFT, padx=(0, 4))
+        self._lim_hint_lbl = tk.Label(
+            self.limits_frame, text="(0=off)", font=('Segoe UI', 7, 'italic'), fg='#64748b', bg=bg
+        )
+        self._lim_hint_lbl.pack(side=tk.LEFT)
+
         self.session_frame = tk.Frame(self.box, bg=bg)
         self.session_frame.pack(fill=tk.X, padx=10, pady=(0, 4))
 
@@ -335,6 +381,10 @@ class DrawPokerPopupApp(OverlayApp):
             self.ui_status_label,
             self.ctrl_frame,
             self.auto_status_label,
+            self.limits_frame,
+            self._sl_lbl,
+            self._tp_lbl,
+            self._lim_hint_lbl,
             self.session_frame,
             self.session_label,
         ]
@@ -396,6 +446,7 @@ class DrawPokerPopupApp(OverlayApp):
             self.cards_frame,
             self.stats_frame,
             self.ctrl_frame,
+            self.limits_frame,
             self.session_frame,
         ):
             widget.config(bg=bg)
@@ -412,6 +463,9 @@ class DrawPokerPopupApp(OverlayApp):
         self.ui_status_label.config(bg=bg)
         self.auto_status_label.config(bg=bg)
         self.session_label.config(bg=bg)
+        self._sl_lbl.config(bg=bg)
+        self._tp_lbl.config(bg=bg)
+        self._lim_hint_lbl.config(bg=bg)
         for btn in (self.pause_btn, self.cal_btn, self.close_btn):
             btn.config(bg=bg, activebackground=bg)
 
@@ -423,6 +477,28 @@ class DrawPokerPopupApp(OverlayApp):
         self._last_applied_state = None
         self._confirmed_cards = None
         self._empty_count = 0
+
+    def _get_safe_limits(self) -> tuple[int, int]:
+        try:
+            sl = abs(int(self.stop_loss_var.get()))
+        except (tk.TclError, ValueError):
+            sl = 0
+        try:
+            tp = max(0, int(self.take_profit_var.get()))
+        except (tk.TclError, ValueError):
+            tp = 0
+        return sl, tp
+
+    def _enforce_session_limits(self) -> bool:
+        if not self._auto_play:
+            return False
+        sl, tp = self._get_safe_limits()
+        msg = check_session_limits(self.session_stats.last_session_profit, sl, tp)
+        if msg is not None:
+            self._set_auto_play(False, msg)
+            log_automation(self._log_file, "Limite session", True, msg)
+            return True
+        return False
 
     def _set_auto_play(self, enabled: bool, status_msg: str | None = None):
         self._auto_play = bool(enabled)
@@ -745,6 +821,9 @@ class DrawPokerPopupApp(OverlayApp):
                     hand_text="Main: --",
                     info_text="Prêt pour nouvelle manche",
                 )
+
+            if self._enforce_session_limits():
+                return
 
             if self._auto_play and not self._click_busy and self._auto_running:
                 deal_btn = buttons.get('deal')

@@ -36,6 +36,11 @@ deal_delay_ms = 300
 deal_cooldown_ms = 2600
 insurance_cooldown_ms = 2200
 clear_wait_ms = 3000
+bet_round_step = 5
+bet_tolerance = 2
+# Arrêt automatique du mode Auto si perte >= stop_loss ou gain >= take_profit (0 = désactivé)
+stop_loss = 0
+take_profit = 0
 
 [poker]
 log_file = "detections.log"
@@ -57,6 +62,8 @@ click_delay_ms = 150
 preset_delay_ms = 180
 action_cooldown_ms = 1200
 replay_cooldown_ms = 3500
+stop_loss = 0
+take_profit = 0
 
 [draw_poker]
 log_file = "detections.log"
@@ -81,6 +88,8 @@ action_cooldown_ms = 900
 deal_cooldown_ms = 2000
 draw_cooldown_ms = 2000
 draw_confirm_scans = 2
+stop_loss = 0
+take_profit = 0
 
 [colors]
 stand = "#15803d"

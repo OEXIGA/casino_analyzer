@@ -60,6 +60,10 @@ def load_config() -> dict:
             'deal_cooldown_ms': 2600,
             'insurance_cooldown_ms': 2200,
             'clear_wait_ms': 3000,
+            'bet_round_step': 5,
+            'bet_tolerance': 2,
+            'stop_loss': 0,
+            'take_profit': 0,
         },
         'poker': {
             'log_file': 'detections.log',
@@ -77,6 +81,8 @@ def load_config() -> dict:
             'preset_delay_ms': 180,
             'action_cooldown_ms': 1200,
             'replay_cooldown_ms': 3500,
+            'stop_loss': 0,
+            'take_profit': 0,
         },
         'draw_poker': {
             'log_file': 'detections.log',
@@ -100,6 +106,8 @@ def load_config() -> dict:
             'deal_cooldown_ms': 2000,
             'draw_cooldown_ms': 2000,
             'draw_confirm_scans': 2,
+            'stop_loss': 0,
+            'take_profit': 0,
         },
         'colors': {
             'stand': '#15803d',
@@ -758,3 +766,21 @@ class OverlayApp:
 
     def run(self):
         self.root.mainloop()
+
+
+def check_session_limits(
+    session_pnl: int | None,
+    stop_loss: int | float = 0,
+    take_profit: int | float = 0,
+) -> str | None:
+    """Retourne un message d'arrêt si le P&L atteint Stop-Loss ou Take-Profit."""
+    if session_pnl is None:
+        return None
+    sl = abs(int(stop_loss or 0))
+    tp = max(0, int(take_profit or 0))
+    pnl = int(session_pnl)
+    if sl > 0 and pnl <= -sl:
+        return f"Stop-Loss atteint ({pnl:+d} <= -{sl}) — Auto stoppé"
+    if tp > 0 and pnl >= tp:
+        return f"Take-Profit atteint ({pnl:+d} >= +{tp}) — Auto stoppé"
+    return None

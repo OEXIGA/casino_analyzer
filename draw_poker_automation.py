@@ -113,6 +113,7 @@ class DrawPokerAutomator:
         excluded_rects: list[tuple[int, int, int, int]] | tuple[tuple[int, int, int, int], ...] = (),
         abort_event: threading.Event | None = None,
         delay_after_ms: int | None = None,
+        fast_mode: bool = False,
     ) -> tuple[bool, str]:
         """Clique en (x, y) après validation des garde-fous et exclusion de l'overlay."""
         ok, reason = self._check_safe(abort_event)
@@ -135,6 +136,7 @@ class DrawPokerAutomator:
                 abort_event=abort_event,
                 use_os_failsafe=self._use_os_failsafe,
                 pre_click_delay_max_ms=self.pre_click_delay_max_ms,
+                fast_mode=fast_mode,
             )
             if not ok:
                 return False, reason
@@ -156,6 +158,7 @@ class DrawPokerAutomator:
         excluded_rects: list[tuple[int, int, int, int]] | tuple[tuple[int, int, int, int], ...] = (),
         abort_event: threading.Event | None = None,
         delay_after_ms: int | None = None,
+        fast_mode: bool = False,
     ) -> tuple[bool, str]:
         """Clique au centre d'un bouton détecté et actif."""
         if not button_info or not button_info.get('center'):
@@ -172,6 +175,7 @@ class DrawPokerAutomator:
             excluded_rects=excluded_rects,
             abort_event=abort_event,
             delay_after_ms=delay_after_ms,
+            fast_mode=fast_mode,
         )
         if not ok:
             return False, msg
@@ -211,6 +215,7 @@ class DrawPokerAutomator:
         if not draw_btn.get('enabled', True):
             return False, "Bouton Draw désactivé", meta
 
+        first_click_done = False
         for idx in range(5):
             card_pt = pick_click_point(card_boxes[idx], randomize=self.random_mouse_move)
             if card_pt is None:
@@ -224,9 +229,11 @@ class DrawPokerAutomator:
                     excluded_rects=excluded_rects,
                     abort_event=abort_event,
                     delay_after_ms=self.card_click_delay_ms,
+                    fast_mode=first_click_done,
                 )
                 if not ok:
                     return False, msg, meta
+                first_click_done = True
                 meta['toggled_cards'].append(idx + 1)
 
         pre_draw_wait = self.draw_delay_ms if meta['toggled_cards'] else min(80, self.draw_delay_ms)
@@ -239,6 +246,7 @@ class DrawPokerAutomator:
             excluded_rects=excluded_rects,
             abort_event=abort_event,
             delay_after_ms=self.click_delay_ms,
+            fast_mode=first_click_done,
         )
         if not ok:
             return False, msg, meta

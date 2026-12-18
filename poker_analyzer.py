@@ -17,6 +17,7 @@ from overlay_base import (
     OverlayApp,
     append_log,
     build_zone_specs,
+    check_session_limits,
     load_config,
     load_zones_from_file,
     save_zones_to_file,
@@ -130,6 +131,8 @@ class PokerPopupApp(OverlayApp):
             'all_in_max_spr': pk_cfg.get('all_in_max_spr', 1.8),
         }
         self._default_auto_play = bool(pk_cfg.get('auto_play', False))
+        self._default_stop_loss = abs(int(pk_cfg.get('stop_loss', 0)))
+        self._default_take_profit = max(0, int(pk_cfg.get('take_profit', 0)))
         self._click_delay_ms = max(40, int(pk_cfg.get('click_delay_ms', 150)))
         self._preset_delay_ms = max(40, int(pk_cfg.get('preset_delay_ms', 180)))
         self._action_cooldown_ms = max(300, int(pk_cfg.get('action_cooldown_ms', 1200)))
@@ -162,6 +165,8 @@ class PokerPopupApp(OverlayApp):
         default_opp = max(1, min(8, int(pk_cfg.get('num_opponents', 1))))
         self.num_opponents = tk.IntVar(value=default_opp)
         self.auto_opponents = tk.BooleanVar(value=True)
+        self.stop_loss_var = tk.IntVar(value=self._default_stop_loss)
+        self.take_profit_var = tk.IntVar(value=self._default_take_profit)
 
         ocr_thr = float(self._config.get('ocr_confidence_threshold', 0.45))
         suit_thr = float(self._config.get('suit_match_threshold', 0.38))
@@ -355,6 +360,47 @@ class PokerPopupApp(OverlayApp):
         )
         self.auto_status_label.pack(fill=tk.X)
 
+        self.limits_frame = tk.Frame(self.box, bg=bg)
+        self.limits_frame.pack(fill=tk.X, padx=8, pady=(0, 2))
+        self._sl_lbl = tk.Label(self.limits_frame, text="SL:", font=('Segoe UI', 8), fg='#94a3b8', bg=bg)
+        self._sl_lbl.pack(side=tk.LEFT, padx=(0, 2))
+        self.stop_loss_spin = tk.Spinbox(
+            self.limits_frame,
+            from_=0,
+            to=100000,
+            increment=25,
+            textvariable=self.stop_loss_var,
+            width=5,
+            font=('Segoe UI', 8),
+            bg='#0f172a',
+            fg='#fca5a5',
+            buttonbackground='#334155',
+            insertbackground='white',
+            bd=0,
+        )
+        self.stop_loss_spin.pack(side=tk.LEFT, padx=(0, 6))
+        self._tp_lbl = tk.Label(self.limits_frame, text="TP:", font=('Segoe UI', 8), fg='#94a3b8', bg=bg)
+        self._tp_lbl.pack(side=tk.LEFT, padx=(0, 2))
+        self.take_profit_spin = tk.Spinbox(
+            self.limits_frame,
+            from_=0,
+            to=100000,
+            increment=25,
+            textvariable=self.take_profit_var,
+            width=5,
+            font=('Segoe UI', 8),
+            bg='#0f172a',
+            fg='#86efac',
+            buttonbackground='#334155',
+            insertbackground='white',
+            bd=0,
+        )
+        self.take_profit_spin.pack(side=tk.LEFT, padx=(0, 4))
+        self._lim_hint_lbl = tk.Label(
+            self.limits_frame, text="(0=off)", font=('Segoe UI', 7, 'italic'), fg='#64748b', bg=bg
+        )
+        self._lim_hint_lbl.pack(side=tk.LEFT)
+
         self.session_frame = tk.Frame(self.box, bg=bg)
         self.session_frame.pack(fill=tk.X, padx=8, pady=(0, 3))
 
@@ -397,6 +443,10 @@ class PokerPopupApp(OverlayApp):
             self.ui_buttons_label,
             self.ctrl_frame,
             self.auto_status_label,
+            self.limits_frame,
+            self._sl_lbl,
+            self._tp_lbl,
+            self._lim_hint_lbl,
             self.session_frame,
             self.session_label,
         ]
@@ -445,6 +495,10 @@ class PokerPopupApp(OverlayApp):
             self.ui_buttons_label,
             self.ctrl_frame,
             self.auto_status_label,
+            self.limits_frame,
+            self._sl_lbl,
+            self._tp_lbl,
+            self._lim_hint_lbl,
             self.session_frame,
             self.session_label,
         ):
@@ -516,6 +570,28 @@ class PokerPopupApp(OverlayApp):
             return True
         pre_pot = (pot - to_call) if (pot is not None and pot > to_call) else pot
         if pre_pot is not None and pre_pot > 0 and (to_call / pre_pot) >= 0.65:
+            return True
+        return False
+
+    def _get_safe_limits(self) -> tuple[int, int]:
+        try:
+            sl = abs(int(self.stop_loss_var.get()))
+        except (tk.TclError, ValueError):
+            sl = 0
+        try:
+            tp = max(0, int(self.take_profit_var.get()))
+        except (tk.TclError, ValueError):
+            tp = 0
+        return sl, tp
+
+    def _enforce_session_limits(self) -> bool:
+        if not self._auto_play:
+            return False
+        sl, tp = self._get_safe_limits()
+        msg = check_session_limits(self.session_stats.session_profit, sl, tp)
+        if msg is not None:
+            self._set_auto_play(False, msg)
+            log_automation(self._log_file, "Limite session", True, msg)
             return True
         return False
 
@@ -869,6 +945,7 @@ class PokerPopupApp(OverlayApp):
         if replay_btn and replay_btn.get('enabled'):
             self._reset_detection_state()
             self._set_action_display("REJOUER", 0.0, "--", 'REJOUER')
+            self._enforce_session_limits()
             if self._auto_play and not self._click_busy and self._auto_running:
                 if is_escape_pressed():
                     self._set_auto_play(False, "Arrêt d'urgence (ESC)")

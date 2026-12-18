@@ -276,6 +276,7 @@ def compute_bet_amount(
     current_bet: int = 0,
     min_bet: int = 1,
     max_bet: int | None = None,
+    round_step: int = 1,
 ) -> int:
     """Calcule la mise cible (en entiers) correspondant à `percent`% de la bankroll totale."""
     if balance is None:
@@ -285,6 +286,15 @@ def compute_bet_amount(
     if total_bankroll < min_b or float(percent) <= 0.0:
         return 0
     raw = int(round(total_bankroll * (float(percent) / 100.0)))
+    step = max(1, int(round_step or 1))
+    if step > 1 and raw >= step:
+        rounded = int(round(raw / float(step))) * step
+        if rounded > total_bankroll:
+            rounded = (total_bankroll // step) * step
+        if max_bet is not None and int(max_bet) > 0 and rounded > int(max_bet):
+            rounded = (int(max_bet) // step) * step
+        if rounded >= min_b:
+            raw = rounded
     target = max(min_b, raw)
     target = min(total_bankroll, target)
     if max_bet is not None and int(max_bet) > 0:

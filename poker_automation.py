@@ -89,6 +89,7 @@ class PokerAutomator:
         excluded_rects: list[tuple[int, int, int, int]] | tuple[tuple[int, int, int, int], ...] = (),
         abort_event: threading.Event | None = None,
         wait_ms: int | None = None,
+        fast_mode: bool = False,
     ) -> tuple[bool, str]:
         """Clique en (x, y) après vérification des garde-fous et des zones exclues."""
         reason = self._check_abort(abort_event)
@@ -111,6 +112,7 @@ class PokerAutomator:
                 abort_event=abort_event,
                 use_os_failsafe=self._use_os_failsafe,
                 pre_click_delay_max_ms=self.pre_click_delay_max_ms,
+                fast_mode=fast_mode,
             )
             if not ok:
                 return False, reason
@@ -132,6 +134,7 @@ class PokerAutomator:
         excluded_rects: list[tuple[int, int, int, int]] | tuple[tuple[int, int, int, int], ...] = (),
         abort_event: threading.Event | None = None,
         wait_ms: int | None = None,
+        fast_mode: bool = False,
     ) -> tuple[bool, str]:
         """Clique au centre d'un bouton Poker activé."""
         if not button_info or not button_info.get('center'):
@@ -148,6 +151,7 @@ class PokerAutomator:
             excluded_rects=excluded_rects,
             abort_event=abort_event,
             wait_ms=wait_ms,
+            fast_mode=fast_mode,
         )
         if not ok:
             return False, msg
@@ -274,6 +278,7 @@ class PokerAutomator:
                     raise_btn,
                     excluded_rects=excluded_rects,
                     abort_event=abort_event,
+                    fast_mode=(preset_key is not None),
                 )
                 if not r_ok:
                     return False, r_msg
