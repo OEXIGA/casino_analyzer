@@ -53,6 +53,9 @@ n_sims = 2500
 risk_profile = "prudent"
 # Autoriser ou non les recommandations ALL-IN (sinon plafonné à RAISE FORT)
 allow_all_in = false
+# Mode Push/Fold automatique uniquement en short-stack critique préflop (tapis <= N big blinds)
+short_stack_push_fold = true
+short_stack_push_bb = 7.0
 # Équité minimale (%) pour un ALL-IN post-flop avec main très forte
 all_in_min_equity = 88.0
 # SPR maximal (tapis effectif / pot) pour envisager un ALL-IN short-stack / pot-committed

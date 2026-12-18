@@ -16,7 +16,7 @@ import threading
 import time
 import tkinter as tk
 
-from blackjack_automation import is_escape_pressed
+from mouse_automation import is_escape_pressed
 from draw_poker_automation import DrawPokerAutomator
 from draw_poker_engine import (
     PAYTABLE_KEYS,

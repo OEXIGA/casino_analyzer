@@ -925,6 +925,7 @@ def recommend_poker_decision(
     prev_street_checked: bool = False,
     max_callable_pot: int | None = None,
     faced_raise_on_street: bool = False,
+    hero_preflop_aggressor: bool = False,
 ) -> dict:
     """
     Évalue la main, les tapis, le SPR et retourne un dictionnaire complet de décision :
@@ -982,11 +983,14 @@ def recommend_poker_decision(
             'risk_note': '',
             'call_is_all_in': False,
             'recommended_preset': None,
+            'short_stack_push': False,
         }
 
     cfg = strategy_cfg or {}
     risk_profile = str(cfg.get('risk_profile', 'equilibre')).lower()
     allow_all_in = bool(cfg.get('allow_all_in', True))
+    short_stack_push_fold = bool(cfg.get('short_stack_push_fold', False))
+    short_stack_push_bb = float(cfg.get('short_stack_push_bb', 7.0))
     all_in_min_equity = float(cfg.get('all_in_min_equity', 88.0))
     all_in_max_spr = float(cfg.get('all_in_max_spr', 1.8))
 
@@ -1019,11 +1023,11 @@ def recommend_poker_decision(
         and (
             (
                 abs(effective_pot - 1.5 * to_call) <= 2
-                and (player_stack is None or player_stack <= 0 or to_call <= 0.18 * player_stack)
+                and (player_stack is None or player_stack <= 0 or to_call < 0.55 * player_stack)
             )
             or (
                 abs(effective_pot - 3.0 * to_call) <= 2
-                and (player_stack is None or player_stack <= 0 or to_call <= 0.18 * player_stack)
+                and (player_stack is None or player_stack <= 0 or to_call < 0.55 * player_stack)
             )
         )
     )
@@ -1157,10 +1161,26 @@ def recommend_poker_decision(
         or (effective_wr >= 84.0)
     )
 
+    is_pocket_pair = (
+        not postflop
+        and norm_hole[0][0] == norm_hole[1][0]
+    )
     short_stack_steal = bool(spr is not None and spr <= 5.0)
     open_raise_thr = (
         (52.5 if short_stack_steal else 54.5) if n_opp == 1
         else (38.5 if short_stack_steal else 40.5)
+    )
+    if not postflop and n_opp == 1 and is_pocket_pair:
+        open_raise_thr = min(open_raise_thr, 50.0)
+
+    hu_flop_cbet = bool(
+        postflop
+        and len(norm_board) == 3
+        and n_opp == 1
+        and hero_preflop_aggressor
+        and (can_check is True or to_call == 0)
+        and prior_aggression == 0
+        and effective_wr >= 44.0
     )
 
     if can_check is True or to_call == 0:
@@ -1175,7 +1195,7 @@ def recommend_poker_decision(
             action = "CHECK"
         elif effective_wr >= thresholds['raise_fort'] and made_hand_ok:
             action = "RAISE FORT"
-        elif effective_wr >= eff_open_raise:
+        elif effective_wr >= eff_open_raise or hu_flop_cbet:
             action = "RAISE"
         else:
             action = "CHECK"
@@ -1272,12 +1292,44 @@ def recommend_poker_decision(
         if category in (4, 7, 8):
             action = "RAISE"
 
+    # Mode Push/Fold automatique uniquement en short-stack critique préflop (<= N big blinds)
+    est_bb: float | None = None
+    if not postflop and effective_pot is not None and effective_pot > 0:
+        if is_unraised_blinds and to_call is not None and to_call > 0:
+            est_bb = (2.0 * to_call) if abs(effective_pot - 3.0 * to_call) <= 2 else float(to_call)
+        elif can_check is True or to_call == 0:
+            est_bb = effective_pot / (2.0 if n_opp == 1 else 3.0)
+    eff_stack_val = stack_info.get('effective_stack')
+    stack_bb = (eff_stack_val / est_bb) if (eff_stack_val is not None and est_bb is not None and est_bb > 0) else None
+    is_short_stack_push = False
+    if short_stack_push_fold and not postflop and unknown_suits == 0 and not call_is_all_in:
+        if (is_unraised_blinds or can_check is True or to_call == 0) and stack_bb is not None and stack_bb <= short_stack_push_bb:
+            if n_opp == 1:
+                push_thr = 47.0 if stack_bb <= 4.0 else 51.0
+                if effective_wr >= push_thr:
+                    action = "ALL-IN"
+                    is_short_stack_push = True
+                elif is_unraised_blinds and stack_bb <= 4.5:
+                    action = "FOLD"
+            else:
+                push_thr = 39.5 if stack_bb <= 5.0 else 43.0
+                if effective_wr >= push_thr:
+                    action = "ALL-IN"
+                    is_short_stack_push = True
+        elif can_check is False and not is_unraised_blinds and spr is not None and spr <= 2.2:
+            reshove_thr = 56.0 if n_opp == 1 else 46.0
+            if effective_wr >= reshove_thr:
+                action = "ALL-IN"
+                is_short_stack_push = True
+
     tc = to_call if (can_check is False and to_call is not None and to_call > 0) else 0
     est_pot_cost = (tc + effective_pot + tc) if effective_pot is not None else None
     est_half_cost = (tc + 0.5 * (effective_pot + tc)) if effective_pot is not None else None
     half_stack_limit = 0.55 if tc > 0 else 0.65
     recommended_preset = None
-    if action == 'RAISE FORT':
+    if action == 'ALL-IN':
+        recommended_preset = 'size_max'
+    elif action == 'RAISE FORT':
         if est_pot_cost is None or p_stack is None or est_pot_cost < 0.65 * p_stack:
             recommended_preset = 'size_pot'
         elif est_half_cost < half_stack_limit * p_stack:
@@ -1285,7 +1337,9 @@ def recommend_poker_decision(
         else:
             recommended_preset = 'size_min'
     elif action == 'RAISE':
-        if est_half_cost is None or p_stack is None or est_half_cost < half_stack_limit * p_stack:
+        if hu_flop_cbet and effective_wr < 54.0:
+            recommended_preset = 'size_min'
+        elif est_half_cost is None or p_stack is None or est_half_cost < half_stack_limit * p_stack:
             recommended_preset = 'size_half'
         else:
             recommended_preset = 'size_min'
@@ -1300,6 +1354,8 @@ def recommend_poker_decision(
         call_is_all_in=call_is_all_in,
     )
     risk_notes: list[str] = []
+    if is_short_stack_push and stack_bb is not None:
+        risk_notes.append(f"Push {stack_bb:.1f}BB")
     if effective_wr < wr - 0.5:
         risk_notes.append(f"vs mise: {effective_wr:.1f}%")
     if unknown_suits > 0:
@@ -1321,6 +1377,7 @@ def recommend_poker_decision(
         'risk_note': ", ".join(risk_notes),
         'call_is_all_in': call_is_all_in,
         'recommended_preset': recommended_preset,
+        'short_stack_push': is_short_stack_push,
     }
 
 

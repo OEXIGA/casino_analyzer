@@ -12,7 +12,7 @@ import threading
 import time
 import tkinter as tk
 
-from blackjack_automation import is_escape_pressed
+from mouse_automation import is_escape_pressed
 from overlay_base import (
     OverlayApp,
     append_log,
@@ -129,6 +129,8 @@ class PokerPopupApp(OverlayApp):
             'allow_all_in': bool(pk_cfg.get('allow_all_in', False)),
             'all_in_min_equity': pk_cfg.get('all_in_min_equity', 88.0),
             'all_in_max_spr': pk_cfg.get('all_in_max_spr', 1.8),
+            'short_stack_push_fold': bool(pk_cfg.get('short_stack_push_fold', True)),
+            'short_stack_push_bb': float(pk_cfg.get('short_stack_push_bb', 7.0)),
         }
         self._default_auto_play = bool(pk_cfg.get('auto_play', False))
         self._default_stop_loss = abs(int(pk_cfg.get('stop_loss', 0)))
@@ -701,6 +703,7 @@ class PokerPopupApp(OverlayApp):
         excluded = self._get_own_window_rects()
         act = dec['action']
         allow_all_in = bool(self._strategy_cfg.get('allow_all_in', False))
+        allow_ss_push = bool(dec.get('short_stack_push', False))
         self._run_click_async(
             lambda: self.automator.execute_action(
                 action=act,
@@ -712,6 +715,7 @@ class PokerPopupApp(OverlayApp):
                 recommended_preset=dec.get('recommended_preset'),
                 excluded_rects=excluded,
                 abort_event=self._abort_event,
+                allow_short_stack_push=allow_ss_push,
             ),
             f"Clic {act}",
             executed_action=act,
@@ -754,6 +758,7 @@ class PokerPopupApp(OverlayApp):
         self._last_acted_key = expected_state
         excluded = self._get_own_window_rects()
         allow_all_in = bool(self._strategy_cfg.get('allow_all_in', False))
+        allow_ss_push = bool(dec.get('short_stack_push', False))
         self._run_click_async(
             lambda: self.automator.execute_action(
                 action=act,
@@ -765,6 +770,7 @@ class PokerPopupApp(OverlayApp):
                 recommended_preset=dec.get('recommended_preset'),
                 excluded_rects=excluded,
                 abort_event=self._abort_event,
+                allow_short_stack_push=allow_ss_push,
             ),
             f"Auto {act}",
             executed_action=act,
@@ -807,11 +813,13 @@ class PokerPopupApp(OverlayApp):
             if faced_raise_on_street:
                 prior_aggression = max(prior_aggression, min(3, 1 + called_prev_streets))
             preflop_raised = (0 in self._hand_aggression_streets)
+            hero_preflop_aggressor = (0 in self._hand_bet_streets)
             prev_street_checked = bool(street >= 2 and (street - 1) not in self._hand_aggression_streets)
             max_callable_pot = self._compute_max_callable_pot(num_opp, can_check, to_call, p_stack)
         else:
             prior_aggression = 0
             preflop_raised = False
+            hero_preflop_aggressor = False
             prev_street_checked = False
             max_callable_pot = None
             faced_raise_on_street = False
@@ -820,6 +828,7 @@ class PokerPopupApp(OverlayApp):
             tuple(p_cards), tuple(b_cards), num_opp, can_check, pot, to_call,
             p_stack, tuple(opp_stacks), prior_aggression, preflop_raised,
             prev_street_checked, max_callable_pot, faced_raise_on_street, is_my_turn,
+            hero_preflop_aggressor,
         )
         self._pending_state = state
         self._pending_count = 2
@@ -831,7 +840,7 @@ class PokerPopupApp(OverlayApp):
                     list(p_cards[:2]), list(b_cards[:5]), num_opp, conf, state,
                     pot, to_call, can_check, p_stack, list(opp_stacks),
                     prior_aggression, preflop_raised, prev_street_checked, max_callable_pot,
-                    faced_raise_on_street,
+                    faced_raise_on_street, hero_preflop_aggressor,
                 ),
                 daemon=True,
             ).start()
@@ -1064,11 +1073,13 @@ class PokerPopupApp(OverlayApp):
             if faced_raise_on_street:
                 prior_aggression = max(prior_aggression, min(3, 1 + called_prev_streets))
             preflop_raised = (0 in self._hand_aggression_streets)
+            hero_preflop_aggressor = (0 in self._hand_bet_streets)
             prev_street_checked = bool(street >= 2 and (street - 1) not in self._hand_aggression_streets)
             max_callable_pot = self._compute_max_callable_pot(num_opp, can_check, to_call, p_stack)
         else:
             prior_aggression = 0
             preflop_raised = False
+            hero_preflop_aggressor = False
             prev_street_checked = False
             max_callable_pot = None
             faced_raise_on_street = False
@@ -1077,6 +1088,7 @@ class PokerPopupApp(OverlayApp):
             tuple(player_cards), tuple(board_cards), num_opp, can_check, pot, to_call,
             p_stack, tuple(opp_stacks), prior_aggression, preflop_raised,
             prev_street_checked, max_callable_pot, faced_raise_on_street, is_my_turn,
+            hero_preflop_aggressor,
         )
         if state == self._pending_state:
             self._pending_count += 1
@@ -1121,7 +1133,7 @@ class PokerPopupApp(OverlayApp):
                         list(player_cards[:2]), list(board_cards[:5]), num_opp, conf, state,
                         pot, to_call, can_check, p_stack, list(opp_stacks),
                         prior_aggression, preflop_raised, prev_street_checked, max_callable_pot,
-                        faced_raise_on_street,
+                        faced_raise_on_street, hero_preflop_aggressor,
                     ),
                     daemon=True,
                 ).start()
@@ -1157,6 +1169,7 @@ class PokerPopupApp(OverlayApp):
         prev_street_checked: bool = False,
         max_callable_pot: int | None = None,
         faced_raise_on_street: bool = False,
+        hero_preflop_aggressor: bool = False,
     ):
         """Simulation Monte Carlo vectorisée dans un thread."""
         dec = recommend_poker_decision(
@@ -1175,6 +1188,7 @@ class PokerPopupApp(OverlayApp):
             prev_street_checked=prev_street_checked,
             max_callable_pot=max_callable_pot,
             faced_raise_on_street=faced_raise_on_street,
+            hero_preflop_aggressor=hero_preflop_aggressor,
         )
         action = dec['action']
         wr = dec['wr']

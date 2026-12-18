@@ -1,14 +1,14 @@
 """
 poker_automation.py — Automatisation sécurisée des clics Poker (mode prudent sans all-in volontaire).
 
-Réutilise les primitives Windows SendInput et les garde-fous (ESC, coin écran, exclusions)
-de blackjack_automation.py.
+Réutilise les primitives Windows SendInput, mouvements non linéaires et garde-fous
+(ESC, coin écran, exclusions) de mouse_automation.py.
 """
 
 import threading
 import time
 
-from blackjack_automation import (
+from mouse_automation import (
     _native_left_click,
     humanized_move_and_wait,
     is_corner_failsafe,
@@ -196,6 +196,7 @@ class PokerAutomator:
         recommended_preset: str | None = None,
         excluded_rects: list[tuple[int, int, int, int]] | tuple[tuple[int, int, int, int], ...] = (),
         abort_event: threading.Event | None = None,
+        allow_short_stack_push: bool = False,
     ) -> tuple[bool, str]:
         """Exécute l'action Poker recommandée en respectant le mode prudent sans all-in volontaire."""
         if not action:
@@ -203,8 +204,9 @@ class PokerAutomator:
         if not buttons:
             return False, "Boutons introuvables"
 
+        can_shove = bool(allow_all_in or allow_short_stack_push)
         act = str(action).upper().strip()
-        if act == 'ALL-IN' and not allow_all_in:
+        if act == 'ALL-IN' and not can_shove:
             act = 'RAISE FORT'
 
         check_btn = buttons.get('check')
@@ -231,6 +233,34 @@ class PokerAutomator:
             if check_btn and check_btn.get('enabled'):
                 return self.click_button(check_btn, excluded_rects=excluded_rects, abort_event=abort_event)
             return False, "Bouton Suivre indisponible"
+
+        if act == 'ALL-IN' and can_shove:
+            if raise_btn and raise_btn.get('enabled'):
+                max_btn = buttons.get('size_max')
+                has_max = bool(max_btn and max_btn.get('center') and max_btn.get('enabled'))
+                if has_max:
+                    p_ok, p_msg = self.click_button(
+                        max_btn,
+                        excluded_rects=excluded_rects,
+                        abort_event=abort_event,
+                        wait_ms=self.preset_delay_ms,
+                    )
+                    if not p_ok:
+                        return False, p_msg
+                r_ok, r_msg = self.click_button(
+                    raise_btn,
+                    excluded_rects=excluded_rects,
+                    abort_event=abort_event,
+                    fast_mode=has_max,
+                )
+                if not r_ok:
+                    return False, r_msg
+                return (True, f"Push/Fold Max → {r_msg}") if has_max else (True, r_msg)
+            if all_in_call_btn and all_in_call_btn.get('enabled'):
+                return self.click_button(all_in_call_btn, excluded_rects=excluded_rects, abort_event=abort_event)
+            if call_btn and call_btn.get('enabled'):
+                return self.click_button(call_btn, excluded_rects=excluded_rects, abort_event=abort_event)
+            return False, "Bouton Tapis indisponible"
 
         if act in ('RAISE', 'RAISE FORT'):
             if raise_btn and raise_btn.get('enabled'):

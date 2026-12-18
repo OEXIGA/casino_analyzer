@@ -12,7 +12,7 @@ Règles métier & sécurité :
 import threading
 import time
 
-from blackjack_automation import (
+from mouse_automation import (
     _native_left_click,
     humanized_move_and_wait,
     is_corner_failsafe,

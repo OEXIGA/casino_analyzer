@@ -14,7 +14,8 @@ import threading
 import time
 import tkinter as tk
 
-from blackjack_automation import BlackjackAutomator, is_escape_pressed
+from blackjack_automation import BlackjackAutomator
+from mouse_automation import is_escape_pressed
 from blackjack_engine import (
     BlackjackSessionStats,
     choose_best_available_action,
@@ -689,6 +690,11 @@ class BlackjackPopupApp(OverlayApp):
                 fg = '#86efac' if ok else '#fca5a5'
                 self.auto_status_label.config(text=msg, fg=fg)
 
+    @staticmethod
+    def _is_bet_editable(buttons: dict) -> bool:
+        """Indique si la mise affichée correspond à des jetons actifs sur le tapis (Effacer/Annuler)."""
+        return bool(buttons.get('clear', {}).get('enabled') or buttons.get('undo', {}).get('enabled'))
+
     def _manual_place_bet(self):
         res = self._last_ui_res
         if not res:
@@ -697,23 +703,36 @@ class BlackjackPopupApp(OverlayApp):
         money = res.get('money', {})
         bal = money.get('balance', {}).get('amount')
         cur_bet = money.get('current_bet', {}).get('amount') or 0
+        gain = money.get('gain', {}).get('amount')
+        phase = res.get('phase', 'unknown')
+        buttons = res.get('buttons', {})
+        bet_editable = self._is_bet_editable(buttons)
+        effective_cur_bet = cur_bet if (phase != 'betting' or bet_editable) else 0
+        bet_deducted = bool(
+            effective_cur_bet > 0
+            and (phase in ('playing', 'insurance') or (bet_editable and gain is None))
+        )
         pct = self._get_safe_bet_percent()
         target = compute_bet_amount(
-            bal, pct, cur_bet, self._min_bet, self._max_bet or None, round_step=self._bet_round_step
+            bal,
+            pct,
+            effective_cur_bet if bet_deducted else 0,
+            self._min_bet,
+            self._max_bet or None,
+            round_step=self._bet_round_step,
         )
         if target <= 0:
             self.auto_status_label.config(text="Solde non détecté ou insuffisant", fg='#fca5a5')
             return
 
-        buttons = res.get('buttons', {})
         chips = res.get('chips', {})
         excluded = self._get_own_window_rects()
         deal_btn = buttons.get('deal')
         if deal_btn and deal_btn.get('center'):
             self._run_click_async(
-                lambda: self.automator.place_bet_and_deal(
-                    target_bet=target,
-                    current_bet=cur_bet,
+                lambda b=effective_cur_bet, t=target: self.automator.place_bet_and_deal(
+                    target_bet=t,
+                    current_bet=b,
                     chips=chips,
                     bet_spot=buttons.get('bet_spot'),
                     deal_btn=deal_btn,
@@ -726,9 +745,9 @@ class BlackjackPopupApp(OverlayApp):
             )
         else:
             self._run_click_async(
-                lambda: self.automator.place_bet(
-                    target_bet=target,
-                    current_bet=cur_bet,
+                lambda b=effective_cur_bet, t=target: self.automator.place_bet(
+                    target_bet=t,
+                    current_bet=b,
                     chips=chips,
                     bet_spot=buttons.get('bet_spot'),
                     clear_btn=buttons.get('clear'),
@@ -786,9 +805,23 @@ class BlackjackPopupApp(OverlayApp):
         bal = money.get('balance', {}).get('amount')
         cur_bet = money.get('current_bet', {}).get('amount')
         gain = money.get('gain', {}).get('amount')
+        phase = res.get('phase', 'unknown')
+        buttons = res.get('buttons', {})
+        bet_deducted = bool(
+            cur_bet
+            and (
+                phase in ('playing', 'insurance')
+                or (phase == 'betting' and self._is_bet_editable(buttons) and gain is None)
+            )
+        )
         pct = self._get_safe_bet_percent()
         target = compute_bet_amount(
-            bal, pct, cur_bet or 0, self._min_bet, self._max_bet or None, round_step=self._bet_round_step
+            bal,
+            pct,
+            cur_bet if bet_deducted else 0,
+            self._min_bet,
+            self._max_bet or None,
+            round_step=self._bet_round_step,
         )
 
         bal_s = str(bal) if bal is not None else "--"
@@ -800,7 +833,6 @@ class BlackjackPopupApp(OverlayApp):
             money_text += f" | Gain: {gain}"
         self.money_label.config(text=money_text)
 
-        buttons = res.get('buttons', {})
         chips = res.get('chips', {})
         order = ('deal', 'hit', 'stand', 'double', 'split', 'new_round', 'insurance_no', 'bet_spot', 'undo', 'clear')
         btn_parts = []
@@ -836,15 +868,53 @@ class BlackjackPopupApp(OverlayApp):
             cur_bet = money.get('current_bet', {}).get('amount')
             if bal is None or cur_bet is None:
                 return
+            gain = money.get('gain', {}).get('amount')
+            clear_btn = buttons.get('clear')
+            clear_ready = bool(clear_btn and clear_btn.get('center') and clear_btn.get('enabled'))
+            bet_editable = self._is_bet_editable(buttons)
             pct = self._get_safe_bet_percent()
-            target = compute_bet_amount(
-                bal, pct, cur_bet, self._min_bet, self._max_bet or None, round_step=self._bet_round_step
-            )
+
+            if cur_bet > 0 and not bet_editable:
+                if self._wait_clear_since is None:
+                    self._wait_clear_since = now
+                if (now - self._wait_clear_since) * 1000.0 < min(self._clear_wait_ms, 1800):
+                    if self.root.winfo_exists():
+                        self.auto_status_label.config(text="Attente fin de manche...", fg='#fef08a')
+                    return
+                effective_cur_bet = 0
+                self._wait_clear_since = None
+                target = compute_bet_amount(
+                    bal, pct, 0, self._min_bet, self._max_bet or None, round_step=self._bet_round_step
+                )
+            else:
+                effective_cur_bet = cur_bet
+                bet_deducted = bool(effective_cur_bet > 0 and bet_editable and gain is None)
+                target = compute_bet_amount(
+                    bal,
+                    pct,
+                    effective_cur_bet if bet_deducted else 0,
+                    self._min_bet,
+                    self._max_bet or None,
+                    round_step=self._bet_round_step,
+                )
+                if effective_cur_bet > target and not clear_ready:
+                    if self._wait_clear_since is None:
+                        self._wait_clear_since = now
+                    if (now - self._wait_clear_since) * 1000.0 < self._clear_wait_ms:
+                        if self.root.winfo_exists():
+                            self.auto_status_label.config(text="Attente fin de manche...", fg='#fef08a')
+                        return
+                self._wait_clear_since = None
+
             if target <= 0:
                 return
             bet_close_enough = (
-                cur_bet == target
-                or (cur_bet > 0 and self._bet_tolerance > 0 and abs(cur_bet - target) <= self._bet_tolerance)
+                effective_cur_bet == target
+                or (
+                    effective_cur_bet > 0
+                    and self._bet_tolerance > 0
+                    and abs(effective_cur_bet - target) <= self._bet_tolerance
+                )
             )
             if bet_close_enough:
                 self._wait_clear_since = None
@@ -859,35 +929,21 @@ class BlackjackPopupApp(OverlayApp):
                             abort_event=self._abort_event,
                             wait_ms=self._deal_delay_ms,
                         ),
-                        f"Auto Distribuer (mise={cur_bet})",
+                        f"Auto Distribuer (mise={effective_cur_bet})",
                     )
                 return
-            if cur_bet > target:
-                clear_btn = buttons.get('clear')
-                clear_ready = bool(clear_btn and clear_btn.get('center') and clear_btn.get('enabled'))
-                if not clear_ready:
-                    if self._wait_clear_since is None:
-                        self._wait_clear_since = now
-                    if (now - self._wait_clear_since) * 1000.0 < self._clear_wait_ms:
-                        if self.root.winfo_exists():
-                            self.auto_status_label.config(text="Attente fin de manche...", fg='#fef08a')
-                        return
-                else:
-                    self._wait_clear_since = None
-            else:
-                self._wait_clear_since = None
 
             if self._bet_attempts < 3:
                 self._bet_attempts += 1
                 self._last_deal_click_ts = now
                 self._run_click_async(
-                    lambda: self.automator.place_bet_and_deal(
-                        target_bet=target,
-                        current_bet=cur_bet,
+                    lambda b=effective_cur_bet, t=target: self.automator.place_bet_and_deal(
+                        target_bet=t,
+                        current_bet=b,
                         chips=chips,
                         bet_spot=buttons.get('bet_spot'),
                         deal_btn=buttons.get('deal'),
-                        clear_btn=buttons.get('clear'),
+                        clear_btn=clear_btn,
                         deal_delay_ms=self._deal_delay_ms,
                         excluded_rects=excluded,
                         abort_event=self._abort_event,
@@ -976,13 +1032,16 @@ class BlackjackPopupApp(OverlayApp):
         money = res.get('money', {})
         bal = money.get('balance', {}).get('amount')
         cur_bet = money.get('current_bet', {}).get('amount')
-        bet_ready = bool(cur_bet == 0 or buttons.get('clear', {}).get('enabled'))
+        gain = money.get('gain', {}).get('amount')
+        bet_editable = self._is_bet_editable(buttons)
+        bet_ready = bool(cur_bet == 0 or bet_editable)
         settled = self.session_stats.update(
             phase=phase,
             balance=bal,
             current_bet=cur_bet,
             now=time.monotonic(),
             bet_ready=bet_ready,
+            gain=gain,
         )
         if self.root.winfo_exists():
             self.session_label.config(text=self.session_stats.format_summary())
@@ -993,11 +1052,25 @@ class BlackjackPopupApp(OverlayApp):
             self._incomplete_count = 0
             self._reset_detection_state()
             if phase == 'betting' and ('deal' in buttons or 'bet_spot' in buttons):
-                money = res.get('money', {})
-                bal = money.get('balance', {}).get('amount')
-                cur_bet = money.get('current_bet', {}).get('amount')
-                target = compute_bet_amount(bal, self._get_safe_bet_percent(), cur_bet or 0, self._min_bet, self._max_bet or None)
-                if target > 0 and cur_bet == target and 'deal' in buttons:
+                eff_bet = (cur_bet or 0) if (cur_bet and bet_editable and gain is None) else 0
+                target = compute_bet_amount(
+                    bal,
+                    self._get_safe_bet_percent(),
+                    eff_bet,
+                    self._min_bet,
+                    self._max_bet or None,
+                    round_step=self._bet_round_step,
+                )
+                disp_close = bool(
+                    target > 0
+                    and cur_bet
+                    and bet_editable
+                    and (
+                        cur_bet == target
+                        or (self._bet_tolerance > 0 and abs(cur_bet - target) <= self._bet_tolerance)
+                    )
+                )
+                if disp_close and 'deal' in buttons:
                     self._set_single_display("DISTRIBUER", 'stand')
                 else:
                     self._set_single_display("MISER", None)

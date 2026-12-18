@@ -74,6 +74,8 @@ def load_config() -> dict:
             'n_sims': 1800,
             'risk_profile': 'prudent',
             'allow_all_in': False,
+            'short_stack_push_fold': True,
+            'short_stack_push_bb': 7.0,
             'all_in_min_equity': 88.0,
             'all_in_max_spr': 1.8,
             'auto_play': False,

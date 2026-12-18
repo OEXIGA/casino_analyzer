@@ -416,29 +416,51 @@ class BlackjackSessionStats:
         current_bet: int | None,
         now: float | None = None,
         bet_ready: bool = True,
+        gain: int | None = None,
     ) -> dict | None:
         """Met à jour l'état de session et retourne le résumé si une manche vient de se clôturer."""
         t = time.monotonic() if now is None else float(now)
-        bankroll = (int(balance) + max(0, int(current_bet or 0))) if balance is not None else None
+        bet_amt = max(0, int(current_bet or 0))
+        if phase in ('playing', 'insurance'):
+            bankroll = (int(balance) + bet_amt) if balance is not None else None
+        elif self.in_round:
+            bankroll = int(balance) if balance is not None else None
+        else:
+            add_bet = bet_amt if (gain is None and bet_ready and current_bet is not None and bet_amt > 0) else 0
+            bankroll = (int(balance) + add_bet) if balance is not None else None
+
         if bankroll is not None:
             self.current_bankroll = bankroll
             if self.start_bankroll is None:
                 self.start_bankroll = bankroll
 
-        if phase == 'playing':
+        if phase in ('playing', 'insurance'):
             if not self.in_round:
                 self.in_round = True
                 self.round_start_bankroll = bankroll if bankroll is not None else self.current_bankroll
-                self.round_bet = max(0, int(current_bet or 0))
+                self.round_bet = bet_amt
                 self._pending_settle_since = None
             else:
-                self.round_bet = max(self.round_bet, int(current_bet or 0))
+                self.round_bet = max(self.round_bet, bet_amt)
                 if self.round_start_bankroll is None and bankroll is not None:
                     self.round_start_bankroll = bankroll
             return None
 
         if phase in ('betting', 'round_over') and self.in_round:
-            if not bet_ready:
+            post_bet_bal = (
+                (self.round_start_bankroll - self.round_bet)
+                if self.round_start_bankroll is not None
+                else None
+            )
+            balance_lagging = bool(
+                gain is not None
+                and int(gain) > 0
+                and balance is not None
+                and post_bet_bal is not None
+                and int(balance) <= post_bet_bal
+            )
+            need_wait = (not bet_ready and gain is None) or balance_lagging
+            if need_wait:
                 if self._pending_settle_since is None:
                     self._pending_settle_since = t
                     return None
@@ -448,7 +470,9 @@ class BlackjackSessionStats:
             if bankroll is None or self.round_start_bankroll is None:
                 return None
 
-            delta = bankroll - self.round_start_bankroll
+            settled_bankroll = (int(balance) + int(gain)) if (balance_lagging and gain is not None) else bankroll
+            self.current_bankroll = settled_bankroll
+            delta = settled_bankroll - self.round_start_bankroll
             settled_bet = self.round_bet
             self.hands += 1
             self.total_wagered += settled_bet
@@ -472,7 +496,7 @@ class BlackjackSessionStats:
                 'outcome': outcome,
                 'bet': settled_bet,
                 'delta': delta,
-                'bankroll': bankroll,
+                'bankroll': settled_bankroll,
                 'net_pnl': self.net_pnl,
             }
 
