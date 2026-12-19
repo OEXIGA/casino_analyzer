@@ -1004,7 +1004,6 @@ def recommend_poker_decision(
     category, _, hand_desc = evaluate_best_hand(norm_hole + norm_board)
     stack_info = analyze_stacks(effective_pot, to_call, player_stack, opponent_stacks)
     pot_odds = calculate_pot_odds(effective_pot, to_call)
-    thresholds = get_action_thresholds(n_opp, len(norm_board), risk_profile=risk_profile)
 
     preflop_top_pct = (
         (45 if risk_profile == 'prudent' else (50 if risk_profile == 'equilibre' else 60))
@@ -1012,7 +1011,7 @@ def recommend_poker_decision(
         else 100
     )
 
-    is_unraised_blinds = bool(
+    is_btn_unraised = bool(
         not postflop
         and not faced_raise_on_street
         and prior_aggression == 0
@@ -1020,17 +1019,31 @@ def recommend_poker_decision(
         and to_call > 0
         and effective_pot is not None
         and effective_pot > 0
-        and (
-            (
-                abs(effective_pot - 1.5 * to_call) <= 2
-                and (player_stack is None or player_stack <= 0 or to_call < 0.55 * player_stack)
-            )
-            or (
-                abs(effective_pot - 3.0 * to_call) <= 2
-                and (player_stack is None or player_stack <= 0 or to_call < 0.55 * player_stack)
-            )
+        and abs(effective_pot - 1.5 * to_call) <= 2
+        and (player_stack is None or player_stack <= 0 or to_call < 0.55 * player_stack)
+    )
+    is_unraised_blinds = bool(
+        is_btn_unraised
+        or (
+            not postflop
+            and not faced_raise_on_street
+            and prior_aggression == 0
+            and to_call is not None
+            and to_call > 0
+            and effective_pot is not None
+            and effective_pot > 0
+            and abs(effective_pot - 3.0 * to_call) <= 2
+            and (player_stack is None or player_stack <= 0 or to_call < 0.55 * player_stack)
         )
     )
+    opp_corrected_3way = False
+    if is_btn_unraised and n_opp == 1:
+        live_opp = [s for s in stack_info['opponent_stacks'] if s >= max(50, int(to_call))]
+        if len(live_opp) >= 2:
+            n_opp = min(len(live_opp), 2)
+            opp_corrected_3way = True
+
+    thresholds = get_action_thresholds(n_opp, len(norm_board), risk_profile=risk_profile)
 
     if can_check is False and to_call is not None and to_call > 0 and not is_unraised_blinds:
         top_pct, bluff_pct = _estimate_opponent_range(
@@ -1183,6 +1196,7 @@ def recommend_poker_decision(
         and effective_wr >= 44.0
     )
 
+    pot_committed_call = False
     if can_check is True or to_call == 0:
         eff_open_raise = (
             min(thresholds['raise'], open_raise_thr)
@@ -1242,6 +1256,18 @@ def recommend_poker_decision(
             action = "CALL"
         else:
             action = "FOLD"
+
+        if (
+            action == "FOLD"
+            and postflop
+            and spr is not None
+            and spr <= 0.15
+            and pot_odds <= 15.0
+            and wr >= max(pot_odds + 2.0, 12.0)
+            and (effective_wr >= pot_odds * 0.85 or category >= 1)
+        ):
+            action = "CALL"
+            pot_committed_call = True
 
         is_ak = (
             not postflop
@@ -1356,6 +1382,10 @@ def recommend_poker_decision(
     risk_notes: list[str] = []
     if is_short_stack_push and stack_bb is not None:
         risk_notes.append(f"Push {stack_bb:.1f}BB")
+    if opp_corrected_3way:
+        risk_notes.append("3-way (opp_stacks)")
+    if pot_committed_call:
+        risk_notes.append("pot-committed (SPR<=0.15)")
     if effective_wr < wr - 0.5:
         risk_notes.append(f"vs mise: {effective_wr:.1f}%")
     if unknown_suits > 0:
